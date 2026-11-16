@@ -591,20 +591,20 @@ export class Game {
             return;
         }
 
-        switch (this.#activeLayer) {
+        const nextLayer = { R: "G", G: "B", B: "R" }[this.#activeLayer];
+        // Materializing a wall around the player must not push them onto its top.
+        if (this.#blocks.some(block =>
+            block.isSolid(nextLayer) && this.#player.isCollidingWith(block)
+        )) return;
 
-            case "R":
-                this.#activeLayer = "G";
-                break;
-
-            case "G":
-                this.#activeLayer = "B";
-                break;
-
-            case "B":
-                this.#activeLayer = "R";
-                break;
-        }
+        this.#activeLayer = nextLayer;
+        // A disappearing floor cannot supply a jump before the next physics tick.
+        if (!this.#blocks.some(block =>
+            block.isSolid(nextLayer) &&
+            this.#player.x < block.x + block.w &&
+            this.#player.x + this.#player.w > block.x &&
+            Math.abs(this.#player.y + this.#player.h - block.y) < 1e-7
+        )) this.#player.setGrounded(false);
 
         this.#layerFlashColor = this.#layerColors[this.#activeLayer];
         this.#layerFlashTime = this.#layerFlashDuration;
@@ -747,22 +747,15 @@ export class Game {
                 continue;
             }
 
-            const playerBottom =
-                this.#player.y + this.#player.h;
-
-            const blockTop =
-                block.y;
-
-            const wasFalling =
-                this.#player.vy >= 0;
-
-            const isLanding =
-                playerBottom <= blockTop + 16 &&
-                wasFalling;
+            const crossedTopWhileFalling =
+                this.#player.vy >= 0 &&
+                this.#previousPlayerY + this.#player.h <= block.y;
 
             this.#player.resolveCollision(block);
 
-            if (isLanding) {
+            if (crossedTopWhileFalling &&
+                this.#player.y + this.#player.h === block.y &&
+                this.#player.vy === 0) {
                 this.#player.setGrounded(true);
             }
         }

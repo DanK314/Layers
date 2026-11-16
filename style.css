@@ -48,6 +48,7 @@ body {
 body {
     width: 100vw;
     height: 100vh;
+    height: 100dvh;
 }
 
 #game-screen {
@@ -56,6 +57,7 @@ body {
 
     width: 100vw;
     height: 100vh;
+    height: 100dvh;
 
     background: #000;
 
@@ -612,36 +614,51 @@ html.starting-game.fade-in::after {
 
 #mobile-controls {
     position: absolute;
-    inset: auto 0 24px 0;
+    inset: auto 0 max(8px, env(safe-area-inset-bottom, 0px)) 0;
+    z-index: 3;
     display: none;
     justify-content: space-between;
     align-items: flex-end;
-    padding: 0 18px;
+    gap: clamp(4px, 2vw, 16px);
+    padding-left: max(8px, env(safe-area-inset-left, 0px));
+    padding-right: max(8px, env(safe-area-inset-right, 0px));
     pointer-events: none;
 }
 
 .mobile-controls-left,
 .mobile-controls-right {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex: 0 1 156px;
+    min-width: 0;
     align-items: center;
-    gap: 12px;
-    pointer-events: auto;
+    gap: clamp(4px, 2vw, 12px);
+}
+
+.mobile-controls-right {
+    flex-basis: 228px;
 }
 
 .mobile-control {
-    width: 72px;
-    height: 72px;
+    width: 100%;
+    min-width: 0;
+    height: min(72px, 18vw, 24vh);
+    height: min(72px, 18vw, 24dvh);
+    padding: 0;
     border: 1px solid rgba(255, 255, 255, 0.45);
     border-radius: 18px;
     background: rgba(0, 0, 0, 0.32);
     color: #fff;
     font-family: Arial, sans-serif;
-    font-size: 16px;
+    font-size: clamp(10px, 3.5vw, 16px);
     font-weight: 700;
     letter-spacing: 1px;
     box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
     user-select: none;
-    touch-action: manipulation;
+    touch-action: none;
+    pointer-events: auto;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
 }
 
 .mobile-control.pressed {
@@ -650,25 +667,17 @@ html.starting-game.fade-in::after {
 }
 
 .mobile-control-layer {
-    width: 110px;
-    font-size: 12px;
-    letter-spacing: 2px;
+    font-size: clamp(9px, 3vw, 12px);
+    letter-spacing: clamp(0px, 0.3vw, 2px);
 }
 
 .mobile-control-jump {
-    width: 106px;
-    font-size: 14px;
+    font-size: clamp(10px, 3vw, 14px);
 }
 
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
     #mobile-controls {
         display: flex;
-    }
-}
-
-@media (pointer: fine) and (hover: hover) {
-    #mobile-controls {
-        display: none;
     }
 }
 

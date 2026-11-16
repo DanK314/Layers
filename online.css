@@ -14,7 +14,7 @@ button:hover, button:focus-visible { border-color: #d8d8d8; background: #292929;
 button:disabled { opacity: .45; cursor: wait; }
 .actions { display: flex; gap: 12px; margin-top: 12px; }
 .actions button { flex: 1; }
-#arena { position: fixed; inset: 0; }
+#arena { position: fixed; inset: 0; height: 100dvh; }
 #canvas { width: 100%; height: 100%; display: block; }
 #race-bar { position: absolute; top: 58px; left: 20px; right: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font: 14px sans-serif; }
 body.in-arena { overflow: hidden; overscroll-behavior: none; }
@@ -23,13 +23,7 @@ body.in-arena { overflow: hidden; overscroll-behavior: none; }
 #race-bar { padding-top: env(safe-area-inset-top, 0px); }
 #players { min-width: 0; overflow-wrap: anywhere; }
 #leave { flex-shrink: 0; min-height: 44px; }
-body.in-arena #mobile-controls { display: none; }
-@media (any-pointer: coarse) {
-  body.in-arena #mobile-controls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(6px, 2vw, 16px); padding: 0 max(12px, env(safe-area-inset-left)) 0 max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); }
-  #mobile-controls .mobile-controls-left, #mobile-controls .mobile-controls-right { display: contents; }
-  #mobile-controls .mobile-control { width: 100%; max-width: 110px; height: clamp(48px, 14vw, 72px); justify-self: center; font-size: clamp(11px, 3vw, 16px); border-radius: 14px; touch-action: none; pointer-events: auto; -webkit-user-select: none; -webkit-touch-callout: none; }
-  #mobile-controls .mobile-control:disabled { opacity: .35; cursor: default; }
-}
+#mobile-controls .mobile-control:disabled { opacity: .35; cursor: default; }
 @media (max-width: 600px) {
   #lobby { margin-top: 1vh; padding: 20px; }
   #race-bar { top: 76px; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); font-size: 12px; }

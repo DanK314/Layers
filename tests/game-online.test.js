@@ -28,11 +28,68 @@ function canvas() {
 globalThis.document = { documentElement: { dataset: {} }, createElement: () => canvas() };
 const { Game } = await import('../js/game.js');
 const { parseUserMapData } = await import('../js/user-map.js');
-const stage = () => parseUserMapData({ mapData: {
+const stage = (floor = 'W') => parseUserMapData({ mapData: {
   width: 4, height: 3,
-  color: [['.', '.', '.', '.'], ['.', '.', '.', '.'], ['W', 'W', 'W', 'W']],
+  color: [['.', '.', '.', '.'], ['.', '.', '.', '.'], [floor, floor, floor, floor]],
   object: [['.', '.', '.', '.'], ['@', '.', '.', '$'], ['#', '#', '#', '#']]
 } });
+
+function wallStage(color, x, y) {
+  const map = parseUserMapData({ mapData: {
+    width: 5, height: 10,
+    color: Array.from({ length: 10 }, (_, row) => Array.from({ length: 5 }, (_, col) => row === 9 ? 'W' : row === 7 && col === 2 ? color : '.')),
+    object: Array.from({ length: 10 }, (_, row) => Array.from({ length: 5 }, (_, col) => row === 9 ? '#' : row === 7 && col === 2 ? '#' : row === 6 && col === 1 ? '@' : '.'))
+  } });
+  map.objects.player[0] = { x: (x - 16) / 64, y: (y - 16) / 64 };
+  return map;
+}
+
+test('side contact near a block top does not grant an airborne jump', () => {
+  const game = new Game(canvas(), wallStage('R', 96, 421));
+  try {
+    for (let i = 0; i < 42; i++) game.update(1 / 60);
+    game.setInput('right', true);
+    game.update(1 / 60);
+    const before = game.getOnlineState();
+    assert.equal(before.x, 96, 'player is touching the side of the wall');
+    game.jump();
+    game.update(1 / 60);
+    assert.ok(game.getOnlineState().y > before.y, 'side contact must leave the player falling');
+  } finally { game.stop(); }
+});
+
+test('layer switching inside a wall cannot lift the player, but works once clear', () => {
+  for (const online of [false, true]) {
+    const game = new Game(canvas(), wallStage('G', 112, 421), null, false, online);
+    try {
+      const before = game.getOnlineState();
+      for (let i = 0; i < 12; i++) {
+        game.cycleLayer();
+        assert.deepEqual(game.getOnlineState(), before, 'overlapping destination wall blocks the switch');
+      }
+      for (let i = 0; i < 90; i++) game.update(1 / 60);
+      game.cycleLayer();
+      assert.equal(game.getOnlineState().layer, 'G', 'switching works outside the wall');
+    } finally { game.stop(); }
+  }
+});
+
+test('switching layers keeps jumps on a solid floor and removes them on a disappearing floor', () => {
+  for (const floor of ['W', 'R']) {
+    const game = new Game(canvas(), stage(floor));
+    try {
+      for (let i = 0; i < 60; i++) game.update(1 / 60);
+      const before = game.getOnlineState();
+      assert.equal(before.y, 96, 'player has landed on the floor');
+      game.cycleLayer();
+      assert.equal(game.getOnlineState().layer, 'G');
+      game.jump();
+      game.update(1 / 60);
+      if (floor === 'W') assert.ok(game.getOnlineState().y < before.y, 'normal grounded jumping still works');
+      else assert.ok(game.getOnlineState().y > before.y, 'removed support cannot grant an extra jump');
+    } finally { game.stop(); }
+  }
+});
 
 test('opponent renders at 50%, does not change own layer or collide', () => {
   const c = canvas();
