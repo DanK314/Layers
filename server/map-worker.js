@@ -1,11 +1,13 @@
 
+import { directionLayer } from "../js/map-direction.js";
+
 const COOLDOWN_SECONDS = 600;
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_WIDTH = 128;
 const MAX_HEIGHT = 128;
 
 const VALID_COLORS = new Set([".", "R", "G", "B", "Y", "M", "C", "W"]);
-const VALID_OBJECTS = new Set([".", "#", "^", "O", "@", "$"]);
+const VALID_OBJECTS = new Set([".", "#", "^", "O", "@", "$", ..."01234567abcdefghijklmnopFLM"]);
 
 const JSON_HEADERS = {
     "Content-Type": "application/json; charset=utf-8",
@@ -89,6 +91,9 @@ function validateMap(map) {
     if (color.length !== height || object.length !== height) {
         return "맵의 세로 크기와 데이터가 일치하지 않습니다.";
     }
+
+    try { directionLayer(map.direction, width, height); }
+    catch { return "방향 배열은 맵 크기와 같아야 하며 0~7 또는 .만 사용할 수 있습니다."; }
 
     let playerCount = 0;
     let goalCount = 0;

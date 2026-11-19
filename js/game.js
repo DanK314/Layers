@@ -1,4 +1,5 @@
 import { keyBindings } from "./keybindings.js";
+import { createCollisionWorld } from "./engine.js";
 import { bestTimes } from "./best-times.js";
 import { Block } from "./block.js";
 import { stageArray } from "./map.js";
@@ -6,6 +7,8 @@ import { Player } from "./player.js";
 import { Particle } from "./particle.js";
 import { Goal } from "./goal.js";
 import { Spike } from "./spike.js";
+import { traceLasers, laserHitsPlayer, drawLaserPaths, drawOpticalTile } from "./laser.js";
+import { Airflow, applyAirflows } from "./airflow.js";
 import { MiniBlackhole } from "./mini-blackhole.js";
 
 const PLAYER_FLASHLIGHT_SIZE = 600;
@@ -29,8 +32,12 @@ export class Game {
     #lightCtx;
 
     #blocks = [];
+    #collisionWorlds = { R: [], G: [], B: [] };
     #spikes = [];
     #miniBlackholes = [];
+    #airflows = [];
+    #opticalTiles = [];
+    #laserPaths = { R: [], G: [], B: [] };
     #particles = [];
     #particleSpawnTime = 0;
     #spawnElapsed = 0;
@@ -293,6 +300,8 @@ export class Game {
         this.#blocks = [];
         this.#spikes = [];
         this.#miniBlackholes = [];
+        this.#airflows = [];
+        this.#opticalTiles = [];
         this.#particles = [];
         this.#particleSpawnTime = 0;
         this.#spawnElapsed = 0;
@@ -303,6 +312,10 @@ export class Game {
 
         this.#resize();
         this.#createBlocks(stage.map);
+        this.#collisionWorlds = Object.fromEntries(['R', 'G', 'B'].map(layer => [layer,
+            createCollisionWorld(this.#blocks.filter(block => block.isSolid(layer)).map(block => block.getCollisionData()))
+        ]));
+        this.#laserPaths = Object.fromEntries(['R', 'G', 'B'].map(layer => [layer, traceLasers(stage.map, layer)]));
 
         const playerStart = stage.objects.player[0];
 
@@ -440,7 +453,10 @@ export class Game {
                 if (
                     tile.type !== "block" &&
                     tile.type !== "spike" &&
-                    tile.type !== "blackhole"
+                    tile.type !== "blackhole" &&
+                    tile.type !== "airflow" &&
+                    tile.type !== "laser" &&
+                    tile.type !== "mirror"
                 ) {
                     continue;
                 }
@@ -510,6 +526,17 @@ export class Game {
                 /*
                  * 타입에 따라 객체를 생성한다.
                  */
+
+                if (tile.type === 'laser' || tile.type === 'mirror') {
+                    this.#opticalTiles.push({ ...tile, x: x * this.#tileSize, y: y * this.#tileSize, color });
+                    if (tile.type === 'mirror') continue;
+                }
+
+                if (tile.type === "airflow") {
+                    this.#airflows.push(new Airflow(this.#ctx, x * this.#tileSize,
+                        y * this.#tileSize, color, rgb, tile.direction));
+                    continue;
+                }
 
                 if (tile.type === "spike") {
 
@@ -592,11 +619,6 @@ export class Game {
         }
 
         const nextLayer = { R: "G", G: "B", B: "R" }[this.#activeLayer];
-        // Materializing a wall around the player must not push them onto its top.
-        if (this.#blocks.some(block =>
-            block.isSolid(nextLayer) && this.#player.isCollidingWith(block)
-        )) return;
-
         this.#activeLayer = nextLayer;
         // A disappearing floor cannot supply a jump before the next physics tick.
         if (!this.#blocks.some(block =>
@@ -613,6 +635,24 @@ export class Game {
         this.#layerChangeSound.volume = layerChangeSoundVolume;
         this.#layerChangeSound.currentTime = 0;
         this.#layerChangeSound.play().catch(() => {});
+
+        // Check materialization before collision resolution can push the player out.
+        if (this.#isPlayerEmbedded()) this.#explodePlayer();
+    }
+
+    #isPlayerEmbedded() {
+        const player = this.#player;
+        const lethalArea = player.w * player.h / 2;
+        let overlapArea = 0;
+        // Tiles do not overlap, so add coverage across neighboring blocks as well.
+        for (const block of this.#blocks) {
+            if (!block.isSolid(this.#activeLayer)) continue;
+            const width = Math.max(0, Math.min(player.x + player.w, block.x + block.w) - Math.max(player.x, block.x));
+            const height = Math.max(0, Math.min(player.y + player.h, block.y + block.h) - Math.max(player.y, block.y));
+            overlapArea += width * height;
+            if (overlapArea >= lethalArea) return true;
+        }
+        return false;
     }
 
     #keyDown(event) {
@@ -716,6 +756,7 @@ export class Game {
             }
         }
 
+        applyAirflows(this.#airflows, this.#player, this.#activeLayer, deltaTime);
         this.#player.update(deltaTime);
 
         /*
@@ -737,61 +778,21 @@ export class Game {
          * 현재 레이어에서 실체화되는 블록만 충돌시킨다.
          */
 
-        for (const block of this.#blocks) {
+        const solidBlocks = this.#collisionWorlds[this.#activeLayer];
+        const contacts = this.#player.resolveCollisions(solidBlocks);
+        this.#player.setGrounded(contacts.includes('top') && this.#player.vy === 0 && solidBlocks.some(block =>
+            Math.min(this.#player.x + this.#player.w, block.x + block.w) - Math.max(this.#player.x, block.x) > 1e-8 &&
+            Math.abs(this.#player.y + this.#player.h - block.y) < 1e-8
+        ));
 
-            if (!block.isSolid(this.#activeLayer)) {
-                continue;
-            }
-
-            if (!this.#player.isCollidingWith(block)) {
-                continue;
-            }
-
-            const crossedTopWhileFalling =
-                this.#player.vy >= 0 &&
-                this.#previousPlayerY + this.#player.h <= block.y;
-
-            this.#player.resolveCollision(block);
-
-            if (crossedTopWhileFalling &&
-                this.#player.y + this.#player.h === block.y &&
-                this.#player.vy === 0) {
-                this.#player.setGrounded(true);
-            }
+        if (this.#isPlayerEmbedded()) {
+            this.#explodePlayer();
+            return;
         }
 
-        const playerArea =
-            this.#player.w * this.#player.h;
-
-        const stuckInBlock =
-            this.#blocks.some(block => {
-
-                if (!block.isSolid(this.#activeLayer)) {
-                    return false;
-                }
-
-                const overlapWidth =
-                    Math.min(
-                        this.#player.x + this.#player.w,
-                        block.x + block.w
-                    ) -
-                    Math.max(this.#player.x, block.x);
-
-                const overlapHeight =
-                    Math.min(
-                        this.#player.y + this.#player.h,
-                        block.y + block.h
-                    ) -
-                    Math.max(this.#player.y, block.y);
-
-                const overlapArea =
-                    Math.max(0, overlapWidth) *
-                    Math.max(0, overlapHeight);
-
-                return overlapArea >= playerArea / 2;
-            });
-
-        if (stuckInBlock) {
+        const previousPosition = { x: this.#previousPlayerX, y: this.#previousPlayerY };
+        if (this.#laserPaths[this.#activeLayer].some(path => path.segments.some(segment =>
+            laserHitsPlayer(segment, this.#player, previousPosition, this.#tileSize)))) {
             this.#explodePlayer();
             return;
         }
@@ -955,6 +956,13 @@ export class Game {
 
         ctx.globalCompositeOperation = "screen";
 
+        for (const flow of this.#airflows) {
+            if (!this.#isVisible(flow.x, flow.y, flow.w, flow.h)) continue;
+            ctx.globalAlpha = flow.isActive(this.#activeLayer) ? 1 : 0.3;
+            flow.draw(this.#offsetX + flow.x * this.#scale,
+                this.#offsetY + flow.y * this.#scale, this.#scale, this.#elapsedTime);
+        }
+
         for (const spike of this.#spikes) {
             if (!this.#isVisible(spike.x, spike.y, spike.w, spike.h)) {
                 continue;
@@ -1092,6 +1100,15 @@ export class Game {
         ctx.globalCompositeOperation = "source-over";
 
         this.#drawFlashlight();
+        drawLaserPaths(ctx, this.#laserPaths[this.#activeLayer], this.#tileSize * this.#scale, this.#offsetX, this.#offsetY);
+        for (const tile of this.#opticalTiles) {
+            if (!this.#isVisible(tile.x, tile.y, this.#tileSize, this.#tileSize)) continue;
+            ctx.globalAlpha = tile[this.#activeLayer] ? 1 : 0.3;
+            drawOpticalTile(ctx, this.#offsetX + tile.x * this.#scale,
+                this.#offsetY + tile.y * this.#scale, this.#tileSize * this.#scale,
+                tile.color, tile.type, tile.direction);
+        }
+        ctx.globalAlpha = 1;
         this.#drawFallingStars(deltaTime);
 
         /*

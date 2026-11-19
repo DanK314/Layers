@@ -1,3 +1,6 @@
+import { directionalTile } from "./map-direction.js";
+import { opticalTile, drawOpticalTile, opticsMap, traceLasers, drawLaserPaths } from "./laser.js";
+import { drawAirflow } from "./airflow.js";
 import { loadMap } from "./map-api.js";
 import { parseUserMapData } from "./user-map.js";
 
@@ -36,6 +39,11 @@ export function drawMapPreview(canvas, map, layer = "ALL") {
                 ctx.lineTo(px + inset, py + tile - inset);
                 ctx.closePath();
                 ctx.fill();
+            } else if (opticalTile(object)) {
+                const optical = opticalTile(object, map.direction?.[y][x]);
+                drawOpticalTile(ctx, px, py, tile, ctx.fillStyle, optical.type, optical.direction);
+            } else if (directionalTile(object)?.type === "airflow") {
+                drawAirflow(ctx, px, py, tile, ctx.fillStyle, directionalTile(object, map.direction?.[y][x]).direction);
             } else if (object === "O") {
                 ctx.strokeStyle = ctx.fillStyle;
                 ctx.lineWidth = Math.max(1, tile * 0.1);
@@ -58,6 +66,13 @@ export function drawMapPreview(canvas, map, layer = "ALL") {
             }
             ctx.restore();
         }
+    }
+    const parsed = opticsMap(map);
+    for (const active of layer === 'ALL' ? ['R', 'G', 'B'] : [layer]) {
+        ctx.save();
+        if (layer === 'ALL') ctx.globalAlpha = 0.45;
+        drawLaserPaths(ctx, traceLasers(parsed, active), tile, left, top);
+        ctx.restore();
     }
 }
 

@@ -306,3 +306,29 @@ html[data-color-textures="off"] .color-swatch {
     #preview-touch-controls button { min-width: 0; flex: 1; height: 60px; background: #000; font-size: 13px; touch-action: none; user-select: none; }
     #preview-touch-controls button:nth-child(2) { margin-right: 8vw; }
 }
+
+#airflow-direction-picker { grid-column: 1 / -1; margin-top: 4px; padding: 12px 8px 8px; border: 1px solid #252525; border-radius: 10px; background: linear-gradient(145deg, #151515, #050505); }
+#airflow-direction-picker .palette-title { margin-bottom: 10px; color: #aaa; font-size: 8px; letter-spacing: 1.5px; }
+#airflow-directions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; align-items: center; text-align: center; }
+#airflow-directions button { min-width: 0; min-height: 40px; padding: 0; font-size: 20px; border: 1px solid #292929; border-radius: 8px; background: #111; color: #aaa; transition: color .15s, background .15s, border-color .15s, box-shadow .15s; }
+#airflow-directions button:hover { background: #252525; color: #fff; border-color: #666; }
+#airflow-directions button[aria-pressed="true"] { background: #fff; color: #000; border-color: #fff; box-shadow: 0 0 14px #ffffff26; }
+.airflow-compass-core { color: #555; font-size: 22px; }
+.airflow-hint { margin: 10px 0 0; color: #888; text-align: center; font-size: 7px; line-height: 1.6; letter-spacing: .5px; }
+@media (prefers-reduced-motion: reduce) { #airflow-directions button { transition: none; } }
+
+#optical-direction-picker { grid-column: 1 / -1; margin-top: 4px; padding: 12px 8px 8px; border: 1px solid #252525; border-radius: 10px; background: linear-gradient(145deg, #151515, #050505); }
+#optical-direction-picker .palette-title { margin-bottom: 10px; color: #aaa; font-size: 8px; letter-spacing: 1.5px; }
+#laser-directions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; align-items: center; text-align: center; }
+#laser-directions button, #mirror-angles button { min-width: 0; min-height: 40px; padding: 0; border: 1px solid #292929; background: #111; color: #aaa; }
+#laser-directions button { font-size: 20px; }
+#laser-directions button:hover, #mirror-angles button:hover { background: #252525; color: #fff; border-color: #666; }
+#laser-directions button[aria-pressed="true"], #mirror-angles button[aria-pressed="true"] { background: #fff; color: #000; border-color: #fff; box-shadow: 0 0 14px #ffffff26; }
+#mirror-angles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+#mirror-angles button { min-height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 13px; }
+.mirror-angle-line { display: block; width: 23px; height: 3px; background: currentColor; transform: rotate(var(--mirror-angle)); box-shadow: 0 -3px 0 #8884, 0 3px 0 #8884; }
+#mirror-angles small { font-size: 8px; }
+#laser-preview-controls { display: flex; gap: 3px; align-items: center; }
+#laser-preview-controls > span { margin-right: 4px; font-size: 8px; letter-spacing: 1px; color: #aaa; }
+#map-edit-controls #laser-preview-controls button { padding: 0 8px; }
+@media (max-width: 539px) { #laser-preview-controls { grid-column: 1 / -1; } }

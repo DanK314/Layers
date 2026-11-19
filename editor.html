@@ -86,6 +86,38 @@
                         <span class="object-name">GOAL</span>
                     </button>
 
+                    <button class="object-button" data-object="airflow" data-key="7" type="button">
+                        <span class="object-number">7</span>
+                        <span class="object-symbol">↑</span>
+                        <span class="object-name">AIRFLOW</span>
+                    </button>
+                    <div id="airflow-direction-picker" hidden>
+                        <div class="palette-title">DIRECTION</div>
+                        <div id="airflow-directions" role="group" aria-label="Airflow direction">
+                            <button type="button" data-airflow-direction="7" aria-label="Up left" aria-pressed="false">↖</button>
+                            <button type="button" data-airflow-direction="0" aria-label="Up" aria-pressed="true">↑</button>
+                            <button type="button" data-airflow-direction="1" aria-label="Up right" aria-pressed="false">↗</button>
+                            <button type="button" data-airflow-direction="6" aria-label="Left" aria-pressed="false">←</button>
+                            <span class="airflow-compass-core" aria-hidden="true">◎</span>
+                            <button type="button" data-airflow-direction="2" aria-label="Right" aria-pressed="false">→</button>
+                            <button type="button" data-airflow-direction="5" aria-label="Down left" aria-pressed="false">↙</button>
+                            <button type="button" data-airflow-direction="4" aria-label="Down" aria-pressed="false">↓</button>
+                            <button type="button" data-airflow-direction="3" aria-label="Down right" aria-pressed="false">↘</button>
+                        </div>
+                        <p class="airflow-hint">PASS THROUGH · STRONG PUSH</p>
+                    </div>
+                    <button class="object-button" data-object="laser" data-key="8" type="button">
+                        <span class="object-number">8</span><span class="object-symbol">◉</span><span class="object-name">LASER</span>
+                    </button>
+                    <button class="object-button" data-object="mirror" data-key="9" type="button">
+                        <span class="object-number">9</span><span class="object-symbol">╱</span><span class="object-name">MIRROR</span>
+                    </button>
+                    <div id="optical-direction-picker" hidden>
+                        <div id="optical-direction-title" class="palette-title">LASER DIRECTION</div>
+                        <div id="laser-directions" role="group" aria-label="Laser direction"><button type="button" data-laser-direction="h" aria-label="Laser Up left" aria-pressed="false">↖</button><button type="button" data-laser-direction="a" aria-label="Laser Up" aria-pressed="false">↑</button><button type="button" data-laser-direction="b" aria-label="Laser Up right" aria-pressed="false">↗</button><button type="button" data-laser-direction="g" aria-label="Laser Left" aria-pressed="false">←</button><span class="airflow-compass-core" aria-hidden="true">◉</span><button type="button" data-laser-direction="c" aria-label="Laser Right" aria-pressed="false">→</button><button type="button" data-laser-direction="f" aria-label="Laser Down left" aria-pressed="false">↙</button><button type="button" data-laser-direction="e" aria-label="Laser Down" aria-pressed="false">↓</button><button type="button" data-laser-direction="d" aria-label="Laser Down right" aria-pressed="false">↘</button></div>
+                        <div id="mirror-angles" role="group" aria-label="Mirror angle" hidden><button type="button" data-mirror-angle="i" aria-label="Mirror 0 degrees" aria-pressed="false"><span class="mirror-angle-line" style="--mirror-angle:0.0deg" aria-hidden="true"></span><small>0°</small></button><button type="button" data-mirror-angle="j" aria-label="Mirror 22.5 degrees" aria-pressed="false"><span class="mirror-angle-line" style="--mirror-angle:22.5deg" aria-hidden="true"></span><small>22.5°</small></button><button type="button" data-mirror-angle="k" aria-label="Mirror 45 degrees" aria-pressed="false"><span class="mirror-angle-line" style="--mirror-angle:45.0deg" aria-hidden="true"></span><small>45°</small></button><button type="button" data-mirror-angle="l" aria-label="Mirror 67.5 degrees" aria-pressed="false"><span class="mirror-angle-line" style="--mirror-angle:67.5deg" aria-hidden="true"></span><small>67.5°</small></button><button type="button" data-mirror-angle="m" aria-label="Mirror 90 degrees" aria-pressed="false"><span class="mirror-angle-line" style="--mirror-angle:90.0deg" aria-hidden="true"></span><small>90°</small></button><button type="button" data-mirror-angle="n" aria-label="Mirror 112.5 degrees" aria-pressed="false"><span class="mirror-angle-line" style="--mirror-angle:112.5deg" aria-hidden="true"></span><small>112.5°</small></button><button type="button" data-mirror-angle="o" aria-label="Mirror 135 degrees" aria-pressed="false"><span class="mirror-angle-line" style="--mirror-angle:135.0deg" aria-hidden="true"></span><small>135°</small></button><button type="button" data-mirror-angle="p" aria-label="Mirror 157.5 degrees" aria-pressed="false"><span class="mirror-angle-line" style="--mirror-angle:157.5deg" aria-hidden="true"></span><small>157.5°</small></button></div>
+                        <p class="airflow-hint">ACTIVE COLOR · REFLECT / PASS</p>
+                    </div>
                 </section>
 
 
@@ -161,6 +193,13 @@
                     <div id="map-clipboard-controls" role="group" aria-label="Copy and paste selection">
                         <button id="copy-selection-button" type="button" title="Copy selection (Ctrl+C / Cmd+C)" disabled>COPY</button>
                         <button id="paste-selection-button" type="button" title="Paste selection (Ctrl+V / Cmd+V)" disabled>PASTE</button>
+                    </div>
+                    <div id="laser-preview-controls" role="group" aria-label="Laser path preview">
+                        <span>BEAM</span>
+                        <button type="button" data-laser-layer="OFF" aria-pressed="false">OFF</button>
+                        <button type="button" data-laser-layer="R" aria-pressed="true">R</button>
+                        <button type="button" data-laser-layer="G" aria-pressed="false">G</button>
+                        <button type="button" data-laser-layer="B" aria-pressed="false">B</button>
                     </div>
                     <div id="map-view-controls" aria-label="Map view controls">
                         <button id="pan-mode-button" type="button" aria-pressed="false">

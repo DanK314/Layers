@@ -3,6 +3,9 @@ import { fillRectangle, rectangleBounds } from "./editor-rectangle.js";
 import { createMapVerification } from "./map-verification.js";
 import { createEditorHistory, historyShortcut } from "./editor-history.js";
 import { createEditorAutosave } from "./editor-autosave.js";
+import { directionalTile, directionalCell, directionLayer, normalizeDirectionalMap } from "./map-direction.js";
+import { opticalTile, drawOpticalTile, createLaserPreview, drawLaserPaths } from "./laser.js";
+import { airflowDirection, drawAirflow } from "./airflow.js";
 import { Game } from "./game.js";
 import { MapParser } from "./map.js";
 import {
@@ -162,6 +165,20 @@ let MAP_HEIGHT = 16;
 
 let selectedObject = ".";
 let selectedColor = "R";
+let selectedAirflowDirection = "0";
+let selectedLaserDirection = 'c';
+let selectedMirrorDirection = 'k';
+let laserPreviewLayer = 'R';
+const getLaserPreview = createLaserPreview();
+const opticalPicker = document.querySelector('#optical-direction-picker');
+const opticalTitle = document.querySelector('#optical-direction-title');
+const laserDirectionButtons = document.querySelectorAll('[data-laser-direction]');
+const mirrorAngleButtons = document.querySelectorAll('[data-mirror-angle]');
+const laserDirections = document.querySelector('#laser-directions');
+const mirrorAngles = document.querySelector('#mirror-angles');
+const laserLayerButtons = document.querySelectorAll('[data-laser-layer]');
+const airflowPicker = document.querySelector("#airflow-direction-picker");
+const airflowButtons = document.querySelectorAll("[data-airflow-direction]");
 
 
 /*
@@ -173,9 +190,10 @@ let selectedColor = "R";
 
 let colorMap = createColorMap();
 let objectMap = createObjectMap();
+let directionMap = createObjectMap();
 
 const autosave = createEditorAutosave({
-    getMap: () => ({ width: MAP_WIDTH, height: MAP_HEIGHT, color: colorMap, object: objectMap }),
+    getMap: () => ({ width: MAP_WIDTH, height: MAP_HEIGHT, color: colorMap, object: objectMap, direction: directionMap }),
     onStatus: message => { document.querySelector('#autosave-status').textContent = message; }
 });
 window.addEventListener('beforeunload', event => autosave.beforeUnload(event));
@@ -269,7 +287,7 @@ let editHistory = null;
 const undoButton = document.querySelector('#undo-button');
 const redoButton = document.querySelector('#redo-button');
 function currentMap() {
-    return { width: MAP_WIDTH, height: MAP_HEIGHT, color: colorMap, object: objectMap };
+    return { width: MAP_WIDTH, height: MAP_HEIGHT, color: colorMap, object: objectMap, direction: directionMap };
 }
 function updateHistoryButtons() {
     undoButton.disabled = !editHistory?.canUndo;
@@ -290,6 +308,7 @@ function travelHistory(direction) {
     MAP_HEIGHT = map.height;
     colorMap = map.color;
     objectMap = map.object;
+    directionMap = map.direction;
     mapWidthInput.value = String(MAP_WIDTH);
     mapHeightInput.value = String(MAP_HEIGHT);
     if (resized) recenterMapView();
@@ -432,12 +451,15 @@ function resizeMaps(width, height) {
     );
 
 
+    const nextDirectionMap = createObjectMap(nextWidth, nextHeight);
+
     for (let y = 0; y < Math.min(MAP_HEIGHT, nextHeight); y++) {
 
         for (let x = 0; x < Math.min(MAP_WIDTH, nextWidth); x++) {
 
             nextColorMap[y][x] = colorMap[y][x] ?? ".";
             nextObjectMap[y][x] = objectMap[y][x] ?? ".";
+            nextDirectionMap[y][x] = directionMap[y][x] ?? ".";
         }
     }
 
@@ -447,6 +469,7 @@ function resizeMaps(width, height) {
 
     colorMap = nextColorMap;
     objectMap = nextObjectMap;
+    directionMap = nextDirectionMap;
 
     mapWidthInput.value = String(MAP_WIDTH);
     mapHeightInput.value = String(MAP_HEIGHT);
@@ -710,6 +733,15 @@ function drawCell(x, y) {
          * MINI BLACKHOLE
          */
 
+        else if (opticalTile(object)) {
+            const tile = opticalTile(object, directionMap[y][x]);
+            drawOpticalTile(ctx, px, py, cellSize, COLORS[color], tile.type, tile.direction);
+        }
+
+        else if (directionalTile(object)?.type === "airflow") {
+            drawAirflow(ctx, px, py, cellSize, COLORS[color], directionalTile(object, directionMap[y][x]).direction);
+        }
+
         else if (object === "O") {
 
             const cx = px + cellSize * 0.5;
@@ -836,6 +868,9 @@ function draw() {
             drawCell(x, y);
         }
     }
+    if (laserPreviewLayer !== 'OFF') {
+        drawLaserPaths(ctx, getLaserPreview(currentMap(), laserPreviewLayer), cellSize, camera.x, camera.y);
+    }
     drawRectangleSelection();
 }
 
@@ -846,11 +881,28 @@ function draw() {
 
 function selectObject(object) {
 
-    if (!OBJECTS[object]) {
+    if (object === "airflow") object = selectedAirflowDirection;
+    if (object === 'laser') object = selectedLaserDirection;
+    if (object === 'mirror') object = selectedMirrorDirection;
+    const optical = opticalTile(object);
+    if (!OBJECTS[object] && !airflowDirection(object) && !optical) {
         return;
     }
 
     selectedObject = object;
+    if (optical?.type === 'laser') selectedLaserDirection = object;
+    if (optical?.type === 'mirror') selectedMirrorDirection = object;
+    opticalPicker.hidden = !optical;
+    laserDirections.hidden = optical?.type !== 'laser';
+    mirrorAngles.hidden = optical?.type !== 'mirror';
+    opticalTitle.textContent = optical?.type === 'mirror' ? 'MIRROR ANGLE' : 'LASER DIRECTION';
+    for (const button of [...laserDirectionButtons, ...mirrorAngleButtons]) {
+        button.setAttribute('aria-pressed', String((button.dataset.laserDirection || button.dataset.mirrorAngle) === object));
+    }
+    const isAirflow = Boolean(airflowDirection(object));
+    if (isAirflow) selectedAirflowDirection = object;
+    airflowPicker.hidden = !isAirflow;
+    airflowButtons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.airflowDirection === selectedAirflowDirection)));
 
 
     /*
@@ -861,12 +913,22 @@ function selectObject(object) {
         button => {
             button.classList.toggle(
                 "selected",
-                button.dataset.object === object
+                button.dataset.object === (isAirflow ? "airflow" : optical?.type || object)
             );
         }
     );
+    if (optical) opticalPicker.scrollIntoView({ block: 'nearest' });
 }
 
+
+airflowButtons.forEach(button => button.addEventListener("click", () => selectObject(button.dataset.airflowDirection)));
+laserDirectionButtons.forEach(button => button.addEventListener('click', () => selectObject(button.dataset.laserDirection)));
+mirrorAngleButtons.forEach(button => button.addEventListener('click', () => selectObject(button.dataset.mirrorAngle)));
+laserLayerButtons.forEach(button => button.addEventListener('click', () => {
+    laserPreviewLayer = button.dataset.laserLayer;
+    laserLayerButtons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+    draw();
+}));
 
 /*
  * 색상 선택
@@ -958,7 +1020,10 @@ window.addEventListener(
             "3": "^",
             "4": "O",
             "5": "@",
-            "6": "$"
+            "6": "$",
+            "7": "airflow",
+            "8": "laser",
+            "9": "mirror"
         };
 
         const object =
@@ -979,8 +1044,9 @@ window.addEventListener(
 
 function paintCell(x, y) {
 
-    objectMap[y][x] =
-        selectedObject;
+    const cell = directionalCell(selectedObject);
+    objectMap[y][x] = cell.object;
+    directionMap[y][x] = cell.direction;
 
 
     /*
@@ -1255,6 +1321,7 @@ confirmClearMapButton.addEventListener("click", () => {
     finishPointerInteraction();
     colorMap = createColorMap();
     objectMap = createObjectMap();
+    directionMap = createObjectMap();
     mapChanged();
     recordHistory();
 
@@ -1286,6 +1353,7 @@ function createMapCode() {
 
     const objectText =
         objectLines.join("\n");
+    const directionText = directionMap.map(row => row.join("")).join("\n");
 
 
     return `{
@@ -1298,6 +1366,10 @@ ${colorText}
 
     object: \`
 ${objectText}
+    \`,
+
+    direction: \`
+${directionText}
     \`
 }`;
 }
@@ -1309,6 +1381,7 @@ function parseMapCode(code) {
     const heightMatch = code.match(/\bheight\s*:\s*(\d+)\s*,/);
     const colorMatch = code.match(/\bcolor\s*:\s*`([\s\S]*?)`/);
     const objectMatch = code.match(/\bobject\s*:\s*`([\s\S]*?)`/);
+    const directionMatch = code.match(/\bdirection\s*:\s*`([\s\S]*?)`/);
 
     if (!widthMatch || !heightMatch || !colorMatch || !objectMatch) {
         throw new Error("Map code format is not recognized.");
@@ -1351,16 +1424,23 @@ function parseMapCode(code) {
 
     if (
         colorRows.some(row => /[^.WRGBYMC]/.test(row)) ||
-        objectRows.some(row => /[^.#^O@$]/.test(row))
+        objectRows.some(row => /[^.#^O@$01234567abcdefghijklmnopFLM]/.test(row))
     ) {
         throw new Error("Map code contains an unknown color or object.");
     }
 
+    let directions;
+    if (/\bdirection\s*:/.test(code)) {
+        const arrayMatch = code.match(/\bdirection\s*:\s*(\[\s*(?:\[[^\[\]]*\]\s*,?\s*)*\])/);
+        if (!directionMatch && !arrayMatch) throw new Error('Direction layer format is not recognized.');
+        directions = directionLayer(directionMatch ? directionMatch[1] : JSON.parse(arrayMatch[1]), width, height);
+    }
     return {
         width,
         height,
         color: colorRows.map(row => [...row]),
-        object: objectRows.map(row => [...row])
+        object: objectRows.map(row => [...row]),
+        ...(directions ? { direction: directions } : {})
     };
 }
 
@@ -1493,7 +1573,8 @@ saveButton.addEventListener(
             width: MAP_WIDTH,
             height: MAP_HEIGHT,
             color: colorMap,
-            object: objectMap
+            object: objectMap,
+            direction: directionMap
         };
 
         localStorage.setItem(
@@ -1582,6 +1663,7 @@ loadButton.addEventListener(
             );
 
             const mapHeight = colorRows.length;
+            const loadedDirection = directionLayer(data.direction, mapWidth, mapHeight);
 
             finishPointerInteraction();
             MAP_WIDTH = mapWidth;
@@ -1605,6 +1687,9 @@ loadButton.addEventListener(
                     )
             );
 
+            const migrated = normalizeDirectionalMap({ width: MAP_WIDTH, height: MAP_HEIGHT, color: colorMap, object: objectMap, direction: loadedDirection });
+            objectMap = migrated.object;
+            directionMap = migrated.direction;
             mapWidthInput.value = String(MAP_WIDTH);
             mapHeightInput.value = String(MAP_HEIGHT);
 
@@ -1653,14 +1738,14 @@ submitLoadCodeButton.addEventListener(
 
         try {
 
-            const data = parseMapCode(loadCodeInput.value);
+            const data = normalizeDirectionalMap(parseMapCode(loadCodeInput.value));
 
             finishPointerInteraction();
             MAP_WIDTH = data.width;
             MAP_HEIGHT = data.height;
             colorMap = data.color;
             objectMap = data.object;
-
+            directionMap = data.direction;
             mapWidthInput.value = String(MAP_WIDTH);
             mapHeightInput.value = String(MAP_HEIGHT);
 
@@ -1700,7 +1785,8 @@ uploadButton.addEventListener("click", async () => {
         width: MAP_WIDTH,
         height: MAP_HEIGHT,
         color: colorMap.map(row => [...row]),
-        object: objectMap.map(row => [...row])
+        object: objectMap.map(row => [...row]),
+        direction: directionMap.map(row => [...row])
     };
 
     uploading = true;
@@ -1767,10 +1853,12 @@ copyShareButton.addEventListener("click", async () => {
 
 const restoredDraft = autosave.restore();
 if (restoredDraft) {
+    const migratedDraft = normalizeDirectionalMap(restoredDraft);
     MAP_WIDTH = restoredDraft.width;
     MAP_HEIGHT = restoredDraft.height;
     colorMap = restoredDraft.color;
-    objectMap = restoredDraft.object;
+    objectMap = migratedDraft.object;
+    directionMap = migratedDraft.direction;
 }
 
 mapWidthInput.value = String(MAP_WIDTH);
@@ -1812,7 +1900,8 @@ function startPreview() {
         width: MAP_WIDTH,
         height: MAP_HEIGHT,
         color: colorMap.map(row => row.join("")).join("\n"),
-        object: objectMap.map(row => row.join("")).join("\n")
+        object: objectMap.map(row => row.join("")).join("\n"),
+        direction: directionMap.map(row => row.join("")).join("\n")
     });
 
     previewCanvas.width = window.innerWidth;

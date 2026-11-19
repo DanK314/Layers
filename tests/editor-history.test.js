@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
+import { directionalCell } from '../js/map-direction.js';
 import { createEditorHistory, historyShortcut } from '../js/editor-history.js';
 const map = value => ({ width: 1, height: 1, color: [['W']], object: [[value]] });
 test('history restores map dimensions and cells without sharing live arrays', () => {
@@ -41,10 +42,10 @@ test('actual paint handlers group a drag into one edit and undo/redo triggers au
     const functions = source.slice(source.indexOf('function currentMap()'), source.indexOf("undoButton.addEventListener"));
     const paint = source.slice(source.indexOf('function paintCell('), source.indexOf('canvas.addEventListener(', source.indexOf('function paintCell(')));
     const finish = source.slice(source.indexOf('function finishPointerInteraction('), source.indexOf('window.addEventListener("pointerup"'));
-    const context = vm.createContext({ createEditorHistory, document: { querySelector: () => null } });
+    const context = vm.createContext({ directionalCell, createEditorHistory, document: { querySelector: () => null } });
     vm.runInContext(`
       let MAP_WIDTH = 2, MAP_HEIGHT = 1;
-      let colorMap = [['.', '.']], objectMap = [['.', '.']];
+      let colorMap = [['.', '.']], objectMap = [['.', '.']], directionMap = [['.', '.']];
       let selectedColor = 'R', selectedObject = '#';
       let previewGame = null, editHistory;
       const undoButton = {}, redoButton = {}, mapWidthInput = {}, mapHeightInput = {};

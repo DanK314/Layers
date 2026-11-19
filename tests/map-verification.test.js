@@ -24,7 +24,7 @@ function preview() {
     const uploadButton = { disabled: true }; const verifyStatus = {};
     const element = { classList: { add() {}, remove() {} }, setAttribute() {} };
     const context = vm.createContext({ verification, uploadButton, verifyStatus, uploading: false,
-        currentMap: () => m, MAP_WIDTH: 2, MAP_HEIGHT: 1, colorMap: m.color, objectMap: m.object,
+        currentMap: () => m, MAP_WIDTH: 2, MAP_HEIGHT: 1, colorMap: m.color, objectMap: m.object, directionMap: [['.', '.']],
         validateMap: () => true, finishPointerInteraction() {}, releasePreviewControls() {},
         MapParser: { parse: data => data }, previewCanvas: {}, gamePreview: element,
         window: { innerWidth: 800, innerHeight: 600 }, alert() {}, queueMicrotask: fn => tasks.push(fn),

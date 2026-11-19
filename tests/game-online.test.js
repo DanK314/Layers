@@ -58,18 +58,120 @@ test('side contact near a block top does not grant an airborne jump', () => {
   } finally { game.stop(); }
 });
 
-test('layer switching inside a wall cannot lift the player, but works once clear', () => {
-  for (const online of [false, true]) {
-    const game = new Game(canvas(), wallStage('G', 112, 421), null, false, online);
+test('pressing into either top corner cannot create a landing or repeated wall jumps', () => {
+  for (const side of ['left', 'right']) {
+    const game = new Game(canvas(), wallStage('R', side === 'left' ? 96 : 192, 416));
     try {
-      const before = game.getOnlineState();
-      for (let i = 0; i < 12; i++) {
-        game.cycleLayer();
-        assert.deepEqual(game.getOnlineState(), before, 'overlapping destination wall blocks the switch');
+      for (let i = 0; i < 42; i++) game.update(1 / 60);
+      game.setInput(side === 'left' ? 'right' : 'left', true);
+      let previousY = game.getOnlineState().y;
+      for (let i = 0; i < 10; i++) {
+        game.update(1 / 60);
+        const current = game.getOnlineState();
+        assert.ok(current.y > previousY, 'edge-only contact must keep falling instead of snapping to the top');
+        previousY = current.y;
+        game.jump();
       }
-      for (let i = 0; i < 90; i++) game.update(1 / 60);
+    } finally { game.stop(); }
+  }
+});
+
+test('jumping against either side of a tiled wall preserves the full ascent and descent arc', () => {
+  for (const side of ['left', 'right']) for (const online of [false, true]) {
+    const x = side === 'left' ? 96 : 192;
+    const data = wallStage('R', x, 544);
+    for (let row = 4; row <= 8; row++) data.map[row][2] = { type: 'block', R: true, G: true, B: true };
+    const clear = wallStage('R', x, 544);
+    clear.map[7][2] = {};
+    const game = new Game(canvas(), data, null, false, online);
+    const reference = new Game(canvas(), clear, null, false, online);
+    try {
+      for (let i = 0; i < 60; i++) { game.update(1 / 60); reference.update(1 / 60); }
+      const input = side === 'left' ? 'right' : 'left';
+      game.setInput(input, true); reference.setInput(input, true);
+      game.jump(); reference.jump();
+      let highest = Infinity;
+      for (let i = 0; i < 34; i++) {
+        game.update(1 / 60); reference.update(1 / 60);
+        const state = game.getOnlineState();
+        assert.equal(state.x, x, 'the wall still blocks horizontal movement');
+        assert.ok(Math.abs(state.y - reference.getOnlineState().y) < 1e-8, 'wall seams must not change vertical motion');
+        highest = Math.min(highest, state.y);
+      }
+      assert.ok(highest < 420, 'the jump reaches its normal apex');
+      assert.ok(game.getOnlineState().y > highest, 'the player descends freely along the same wall');
+    } finally { game.stop(); reference.stop(); }
+  }
+});
+
+test('walking continuously in either direction crosses floor seams even across layer changes', () => {
+  for (const direction of ['left', 'right']) {
+    const data = parseUserMapData({ mapData: {
+      width: 48, height: 4,
+      color: Array.from({ length: 4 }, (_, y) => Array(48).fill(y === 3 ? 'W' : '.')),
+      object: Array.from({ length: 4 }, (_, y) => Array.from({ length: 48 }, (_, x) => y === 3 ? '#' : y === 2 && x === 1 ? '@' : '.'))
+    } });
+    data.objects.player[0] = { x: ((direction === 'right' ? 96 : 48 * 64 - 128) - 16) / 64, y: 2 };
+    const game = new Game(canvas(), data);
+    try {
+      for (let i = 0; i < 60; i++) game.update(1 / 60);
+      let previousX = game.getOnlineState().x;
+      game.setInput(direction, true);
+      for (let i = 0; i < 120; i++) {
+        if (i % 40 === 0) game.cycleLayer();
+        game.update(1 / 60);
+        const state = game.getOnlineState();
+        assert.ok(direction === 'right' ? state.x > previousX : state.x < previousX, 'no frame may stop at a floor seam');
+        assert.equal(state.y, 160, 'flat floor support stays level');
+        previousX = state.x;
+      }
+    } finally { game.stop(); }
+  }
+});
+
+test('layer switching always succeeds; at least half-body materialization kills before collision resolution', () => {
+  for (const online of [false, true]) for (const depth of [0, 15.9, 16, 16.1, 32]) {
+    const game = new Game(canvas(), wallStage('G', 128, 448 - 32 + depth), null, false, online);
+    try {
+      for (let i = 0; i < 42; i++) game.update(1 / 60);
+      const before = game.getOnlineState();
+      // Exercise the actual Enter handler used by keyboard controls.
+      for (const handler of listeners.get('keydown')) handler({ code: 'Enter', repeat: false, preventDefault() {} });
+      assert.equal(game.getOnlineState().layer, 'G', `switch must work at penetration ${depth}`);
+      game.update(1 / 60);
+      const after = game.getOnlineState();
+      if (depth >= 16) {
+        assert.equal(after.y, before.y, 'death returns to spawn and pauses movement for the spawn animation');
+        assert.equal(after.x, before.x);
+      } else {
+        if (depth === 0) assert.equal(after.y, 416, 'actual support on the top still permits landing');
+        else {
+          assert.ok(after.y > before.y, 'shallow materialization must not lift the player onto the top');
+          assert.notEqual(after.x, before.x, 'shallow materialization resolves sideways without a death pause');
+        }
+      }
       game.cycleLayer();
-      assert.equal(game.getOnlineState().layer, 'G', 'switching works outside the wall');
+      assert.equal(game.getOnlineState().layer, 'B', 'subsequent transitions also work');
+    } finally { game.stop(); }
+  }
+});
+
+test('materialization counts coverage across adjacent blocks and ignores inactive blocks', () => {
+  for (const neighborColor of ['G', 'B']) {
+    const data = wallStage('G', 112, 432);
+    data.map[7][1] = { type: 'block', R: false, G: neighborColor === 'G', B: neighborColor === 'B' };
+    const game = new Game(canvas(), data);
+    try {
+      for (let i = 0; i < 42; i++) game.update(1 / 60);
+      const before = game.getOnlineState();
+      game.cycleLayer();
+      assert.equal(game.getOnlineState().layer, 'G');
+      game.update(1 / 60);
+      if (neighborColor === 'G') {
+        assert.equal(game.getOnlineState().y, before.y, 'two 25% overlaps combine to lethal 50% coverage');
+      } else {
+        assert.notEqual(game.getOnlineState().x, before.x, 'a single 25% overlap resolves normally; inactive coverage is ignored');
+      }
     } finally { game.stop(); }
   }
 });
@@ -321,4 +423,80 @@ test('blackholes reuse glow assets with no per-frame gradients or blurs and pres
     assert.ok(Math.abs(player.vx + 12000 * (1 - 100 / 224) / 60) < 1e-9);
     assert.equal(player.vy, 0);
   } finally { document.createElement = originalCreate; }
+});
+
+
+test('airflow tiles push through their area without solid collision and respect layer changes', () => {
+  function makeStage(color) {
+    const map = parseUserMapData({ mapData: {
+      width: 6, height: 4,
+      color: Array.from({ length: 4 }, () => Array(6).fill(color)),
+      object: Array.from({ length: 4 }, (_, y) => Array.from({ length: 6 }, (_, x) => x === 0 && y === 0 ? '@' : '2'))
+    } });
+    return map;
+  }
+  // Put the spawn marker over an airflow in the parsed stage to test overlap immediately.
+  for (const color of ['W', 'G']) {
+    const data = makeStage(color);
+    data.objects.player = [{ x: 1, y: 1 }];
+    const game = new Game(canvas(), data);
+    try {
+      for (let i = 0; i < 42; i++) game.update(1 / 60);
+      const before = game.getOnlineState();
+      game.update(1 / 60);
+      const after = game.getOnlineState();
+      if (color === 'W') {
+        assert.ok(after.x > before.x, 'active airflow pushes horizontally');
+        for (let i = 0; i < 10; i++) game.update(1 / 60);
+        assert.ok(game.getOnlineState().x > 128, 'player crosses the tile boundary freely');
+      } else {
+        assert.equal(after.x, before.x, 'green airflow is inactive in red');
+        game.cycleLayer();
+        game.update(1 / 60);
+        assert.ok(game.getOnlineState().x > after.x, 'green layer activates green airflow');
+      }
+      game.draw();
+    } finally { game.stop(); }
+  }
+});
+
+
+test('active laser contact respawns the player; changing layer activates a previously safe laser', () => {
+  const data = parseUserMapData({ mapData: {
+    width: 8, height: 6,
+    color: Array.from({ length: 6 }, (_, y) => Array.from({ length: 8 }, (_, x) => y === 2 && x === 0 ? 'G' : y === 5 ? 'W' : '.')),
+    object: Array.from({ length: 6 }, (_, y) => Array.from({ length: 8 }, (_, x) => y === 2 && x === 0 ? 'c' : y === 2 && x === 3 ? '@' : y === 5 ? '#' : '.'))
+  } });
+  const game = new Game(canvas(), data);
+  try {
+    for (let i = 0; i < 42; i++) game.update(1 / 60);
+    const spawn = game.getOnlineState();
+    game.update(1 / 60);
+    assert.ok(game.getOnlineState().y > spawn.y, 'inactive green beam is safe in red');
+    game.cycleLayer();
+    game.update(1 / 60);
+    assert.equal(game.getOnlineState().y, spawn.y, 'newly active green beam kills immediately');
+    game.draw();
+    game.retry();
+    assert.equal(game.getOnlineState().layer, 'R');
+  } finally { game.stop(); }
+});
+
+test('a colored mirror redirects a white laser into the player only in its active layer', () => {
+  for (const mirrorColor of ['R', 'G']) {
+    const data = parseUserMapData({ mapData: {
+      width: 6, height: 5,
+      color: Array.from({ length: 5 }, (_, y) => Array.from({ length: 6 }, (_, x) => y === 2 && x === 0 ? 'W' : y === 2 && x === 2 ? mirrorColor : '.')),
+      object: Array.from({ length: 5 }, (_, y) => Array.from({ length: 6 }, (_, x) => y === 2 && x === 0 ? 'c' : y === 2 && x === 2 ? 'o' : y === 0 && x === 2 ? '@' : '.'))
+    } });
+    const game = new Game(canvas(), data);
+    try {
+      for (let i = 0; i < 42; i++) game.update(1 / 60);
+      const before = game.getOnlineState();
+      game.update(1 / 60);
+      if (mirrorColor === 'R') assert.equal(game.getOnlineState().y, before.y, 'reflected beam returns player to spawn');
+      else assert.ok(game.getOnlineState().y > before.y, 'inactive mirror passes the horizontal beam');
+      game.draw();
+    } finally { game.stop(); }
+  }
 });

@@ -86,9 +86,14 @@ export class GameObject {
     }
 
     resolveCollision(other) {
-        this.#collider.resolveCollision(
+        return this.#collider.resolveCollision(
             other.getCollisionData()
         );
+    }
+
+    resolveCollisions(others) {
+        return this.#collider.resolveCollisions(others[0]?.getCollisionData
+            ? others.map(other => other.getCollisionData()) : others);
     }
 
     draw(screenX, screenY, scale = 1) {

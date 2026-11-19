@@ -1,3 +1,5 @@
+import { directionalTile, directionLayer } from "./map-direction.js";
+
 export const stage = [
     {
         color: `
@@ -276,18 +278,18 @@ WW...R...G...B.W
         color: `
 ...............W
 .......W.....W.W
-.......W....BWBW
+.......W....BWRW
 .......W..BBBWGW
-.......WG....WRW
-.......WGGG..WBW
+.......WG....WBW
+.......WGGG..WRW
 .......W....RWGW
-.......W..RRRWRW
-.......WB....WBW
+.......W..RRRWBW
+.......WB....WRW
 .......WBBB..WGW
-.......W....GWRW
-.......W..GGGWBW
+.......W....GWBW
+.......W..GGGWRW
 .......WR....WGW
-WWWWWWWWRRR..WRW
+WWWWWWWWRRR..WBW
 W...........WWWW
 W.R.G.B.W.WWWWWW
     `,
@@ -2678,6 +2680,8 @@ export class MapParser {
         }
 
 
+        const directions = directionLayer(chunk.direction, width, height);
+
         const normalizedColorRows = Array.from(
             { length: height },
             (_, y) =>
@@ -2838,6 +2842,10 @@ export class MapParser {
 
 
                     default:
+                        if (directionalTile(object, directions?.[y][x])) {
+                            Object.assign(tile, directionalTile(object, directions?.[y][x]));
+                            break;
+                        }
 
                         throw new Error(
                             `Unknown object "${object}" at (${x}, ${y})`

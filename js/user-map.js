@@ -1,3 +1,4 @@
+import { directionLayer } from "./map-direction.js";
 import { MapParser } from "./map.js";
 
 export function parseUserMapData(response) {
@@ -38,7 +39,8 @@ export function parseUserMapData(response) {
         width: mapData.width,
         height: mapData.height,
         color: mapData.color.map(row => row.join("")).join("\n"),
-        object: mapData.object.map(row => row.join("")).join("\n")
+        object: mapData.object.map(row => row.join("")).join("\n"),
+        direction: directionLayer(mapData.direction, mapData.width, mapData.height)
     });
 
     if (stage.objects.player.length !== 1) {

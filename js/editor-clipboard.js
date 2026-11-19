@@ -1,3 +1,4 @@
+import { directionalCell } from './map-direction.js';
 import { rectangleBounds } from './editor-rectangle.js';
 
 export function copyRegion(map, start, end) {
@@ -5,17 +6,25 @@ export function copyRegion(map, start, end) {
     return {
         width: b.right - b.left + 1, height: b.bottom - b.top + 1,
         color: map.color.slice(b.top, b.bottom + 1).map(row => row.slice(b.left, b.right + 1)),
-        object: map.object.slice(b.top, b.bottom + 1).map(row => row.slice(b.left, b.right + 1))
+        object: map.object.slice(b.top, b.bottom + 1).map(row => row.slice(b.left, b.right + 1)),
+        ...(map.direction ? { direction: map.direction.slice(b.top, b.bottom + 1).map(row => row.slice(b.left, b.right + 1)) } : {})
     };
 }
 
 export function pasteRegion(map, clip, target) {
+    if (clip.direction && !map.direction) {
+        map.direction = map.object.map(row => row.map(code => directionalCell(code).direction));
+    }
     let changed = false;
     for (let y = 0; y < clip.height; y++) for (let x = 0; x < clip.width; x++) {
         const dx = target.x + x, dy = target.y + y;
         if (dx < 0 || dy < 0 || dx >= map.width || dy >= map.height) continue;
-        if (map.object[dy][dx] !== clip.object[y][x] || map.color[dy][dx] !== clip.color[y][x]) changed = true;
-        map.object[dy][dx] = clip.object[y][x];
+        const cell = directionalCell(clip.object[y][x], clip.direction?.[y][x]);
+        const object = map.direction ? cell.object : clip.object[y][x];
+        if (map.direction && map.direction[dy][dx] !== cell.direction) changed = true;
+        if (map.direction) map.direction[dy][dx] = cell.direction;
+        if (map.object[dy][dx] !== object || map.color[dy][dx] !== clip.color[y][x]) changed = true;
+        map.object[dy][dx] = object;
         map.color[dy][dx] = clip.color[y][x];
     }
     return changed;
