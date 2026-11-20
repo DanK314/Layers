@@ -1,7 +1,7 @@
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (!url.pathname.startsWith('/signal/')) return env.ASSETS.fetch(request);
+    if (!url.pathname.startsWith('/signal/')) return new Response('Not found', { status: 404 });
     const room = url.pathname.slice(8);
     if (!/^\d{6,12}$/.test(room)) return new Response('Invalid room number', { status: 400 });
     const origins = [url.origin, ...(env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim())];

@@ -43,15 +43,18 @@ already deployed server's origin policy.
 The included `server/online-worker.js` remains available for a separate
 LAYER:S deployment. To use it instead of the existing relay, set
 `SIGNAL_PROTOCOL = "room"` and set `SIGNAL_ORIGIN` to that Worker's HTTPS
-origin (or `window.location.origin` when it serves the frontend itself).
+origin. The Worker is signaling-only; host the frontend separately.
 Set `ALLOWED_ORIGINS` in `wrangler.jsonc` when the frontend has a separate
 origin. The existing map API must also allow the frontend origin.
 
 From the project directory, `npm install` followed by `npm run dev` starts
-the dedicated local Worker. With the dedicated configuration above, open
-`http://localhost:8787/online.html`. `npm run deploy` deploys it to your
-Cloudflare account. No deployment was performed by this change.
-The `.assetsignore` excludes server source, Git metadata and local secrets.
+the dedicated local signaling Worker at `http://localhost:8787`.
+Serve `online.html` separately (for example, with Live Server), point
+`SIGNAL_ORIGIN` to the local Worker, and allow the frontend's exact origin
+in `ALLOWED_ORIGINS`. `npm run deploy` deploys the signaling Worker as
+`layers-online-dual` to your Cloudflare account. Static assets, including
+game files and audio, are not uploaded. Non-signaling paths return 404.
+No deployment was performed by this change.
 
 STUN is `stun:stun.cloudflare.com:3478`, as documented at
 https://developers.cloudflare.com/realtime/turn/ . No TURN credentials or

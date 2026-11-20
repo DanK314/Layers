@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { OnlineRoom } from '../server/online-worker.js';
+import worker, { OnlineRoom } from '../server/online-worker.js';
 import { parseUserMapData } from '../js/user-map.js';
 
 class Socket {
@@ -28,6 +28,13 @@ function setup() {
   const message = (ws, m) => room.webSocketMessage(ws, JSON.stringify(m));
   return { room, ctx, sockets, data, join, message };
 }
+test('signaling-only Worker returns 404 without an assets binding', async () => {
+  for (const path of ['/', '/online.html', '/bgm/Layers.wav']) {
+    const response = await worker.fetch(new Request(`https://example.com${path}`), {});
+    assert.equal(response.status, 404);
+  }
+});
+
 test('room admission, full room, and duplicate host', async () => {
   const s = setup();
   assert.equal((await s.join('guest')).webSocket.sent[0].message, 'Room not found.');

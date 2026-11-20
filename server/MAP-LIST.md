@@ -5,10 +5,16 @@
 
 ## Cloudflare 반영
 
-1. Cloudflare에서 기존 `layers-server` Worker를 엽니다.
-2. Edit code에서 Worker 코드를 `layers-map-worker.js` 전체 내용으로 교체합니다.
-3. Deploy를 누릅니다.
-4. 게임 화면을 강력 새로고침(Ctrl+Shift+R)하고 USER MAP을 엽니다.
+1. 프로젝트 루트에서 `npm run build:map-worker`를 실행합니다. (Node.js만 필요하며 npm install은 필요 없습니다.)
+2. 생성된 `server/layers-map-worker.js`를 엽니다.
+3. Cloudflare에서 기존 `layers-server` Worker를 열고 Edit code에서 기본 Worker 파일 내용을 생성된 파일 전체 내용으로 교체합니다.
+4. Deploy를 누릅니다.
+5. 게임 화면을 강력 새로고침(Ctrl+Shift+R)하고 USER MAP을 엽니다.
+
+`server/map-worker.js`는 원본 소스이며 `../js/map-direction.js`를 import합니다.
+원본 파일만 대시보드에 붙여넣으면 의존 파일이 없어 import 오류가 발생합니다.
+`server/layers-map-worker.js`는 해당 의존 코드를 포함한 단일 파일이므로 추가 파일 없이 붙여넣을 수 있습니다.
+소스를 수정한 뒤에는 빌드 명령을 다시 실행하세요. 생성 파일은 직접 수정하지 않습니다.
 
 기존 DB 바인딩, IP_HASH_SECRET, ALLOWED_ORIGIN 설정은 유지하세요.
 이 파일은 기존 맵 업로드 및 조회 코드에 GET /api/maps 목록 조회만 추가한 전체 Worker입니다.
