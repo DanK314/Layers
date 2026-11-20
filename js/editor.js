@@ -34,6 +34,26 @@ const panModeButton = document.querySelector("#pan-mode-button");
 const testButton = document.querySelector("#test-button");
 const editorMenuToggle = document.querySelector("#editor-menu-toggle");
 const editorActionsMenu = document.querySelector("#editor-actions-menu");
+const editorToolsToggle = document.querySelector("#editor-tools-toggle");
+const secondaryTools = document.querySelector("#map-secondary-controls");
+function closeSecondaryTools() {
+    secondaryTools.classList.remove('open');
+    editorToolsToggle.setAttribute('aria-expanded', 'false');
+}
+editorToolsToggle.addEventListener('click', () => {
+    const open = editorToolsToggle.getAttribute('aria-expanded') !== 'true';
+    editorToolsToggle.setAttribute('aria-expanded', String(open));
+    secondaryTools.classList.toggle('open', open);
+});
+document.addEventListener('click', event => {
+    if (!event.target.closest('#map-edit-controls')) closeSecondaryTools();
+});
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && editorToolsToggle.getAttribute('aria-expanded') === 'true') {
+        closeSecondaryTools();
+        editorToolsToggle.focus();
+    }
+});
 const textureToggleButton = document.querySelector("#texture-toggle-button");
 const gamePreview = document.querySelector("#game-preview");
 const previewCanvas = document.querySelector("#preview-canvas");

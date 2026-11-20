@@ -5,11 +5,11 @@
 
     <meta charset="UTF-8">
 
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
     <title>L A Y E R : S — Map Editor</title>
 
-    <link rel="stylesheet" href="./editor.css">
+    <link rel="stylesheet" href="./editor.css?v=20261120-mobile">
 
 </head>
 
@@ -50,6 +50,7 @@
                         OBJECT
                     </div>
 
+                    <div class="object-tool-strip" role="group" aria-label="Objects">
                     <button class="object-button selected" data-object="." data-key="1">
                         <span class="object-number">1</span>
                         <span class="object-symbol">.</span>
@@ -91,6 +92,13 @@
                         <span class="object-symbol">↑</span>
                         <span class="object-name">AIRFLOW</span>
                     </button>
+                    <button class="object-button" data-object="laser" data-key="8" type="button">
+                        <span class="object-number">8</span><span class="object-symbol">◉</span><span class="object-name">LASER</span>
+                    </button>
+                    <button class="object-button" data-object="mirror" data-key="9" type="button">
+                        <span class="object-number">9</span><span class="object-symbol">╱</span><span class="object-name">MIRROR</span>
+                    </button>
+                    </div>
                     <div id="airflow-direction-picker" hidden>
                         <div class="palette-title">DIRECTION</div>
                         <div id="airflow-directions" role="group" aria-label="Airflow direction">
@@ -106,12 +114,6 @@
                         </div>
                         <p class="airflow-hint">PASS THROUGH · STRONG PUSH</p>
                     </div>
-                    <button class="object-button" data-object="laser" data-key="8" type="button">
-                        <span class="object-number">8</span><span class="object-symbol">◉</span><span class="object-name">LASER</span>
-                    </button>
-                    <button class="object-button" data-object="mirror" data-key="9" type="button">
-                        <span class="object-number">9</span><span class="object-symbol">╱</span><span class="object-name">MIRROR</span>
-                    </button>
                     <div id="optical-direction-picker" hidden>
                         <div id="optical-direction-title" class="palette-title">LASER DIRECTION</div>
                         <div id="laser-directions" role="group" aria-label="Laser direction"><button type="button" data-laser-direction="h" aria-label="Laser Up left" aria-pressed="false">↖</button><button type="button" data-laser-direction="a" aria-label="Laser Up" aria-pressed="false">↑</button><button type="button" data-laser-direction="b" aria-label="Laser Up right" aria-pressed="false">↗</button><button type="button" data-laser-direction="g" aria-label="Laser Left" aria-pressed="false">←</button><span class="airflow-compass-core" aria-hidden="true">◉</span><button type="button" data-laser-direction="c" aria-label="Laser Right" aria-pressed="false">→</button><button type="button" data-laser-direction="f" aria-label="Laser Down left" aria-pressed="false">↙</button><button type="button" data-laser-direction="e" aria-label="Laser Down" aria-pressed="false">↓</button><button type="button" data-laser-direction="d" aria-label="Laser Down right" aria-pressed="false">↘</button></div>
@@ -190,6 +192,16 @@
                         <button id="undo-button" type="button" title="Undo (Ctrl+Z)" aria-label="Undo last edit" disabled>↶ <span>UNDO</span></button>
                         <button id="redo-button" type="button" title="Redo (Ctrl+Shift+Z)" aria-label="Redo last edit" disabled>↷ <span>REDO</span></button>
                     </div>
+                    <button id="editor-tools-toggle" type="button" aria-label="More editor tools" aria-expanded="false" aria-controls="map-secondary-controls"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h7m4 0h5M4 17h2m4 0h10"/><circle cx="13" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
+                    <div id="map-secondary-controls" aria-label="View, clipboard and beam tools">
+                    <div id="map-view-controls" aria-label="Map view controls">
+                        <button id="pan-mode-button" type="button" aria-pressed="false">
+                            PAN: OFF
+                        </button>
+                        <button id="center-view-button" type="button">
+                            CENTER
+                        </button>
+                    </div>
                     <div id="map-clipboard-controls" role="group" aria-label="Copy and paste selection">
                         <button id="copy-selection-button" type="button" title="Copy selection (Ctrl+C / Cmd+C)" disabled>COPY</button>
                         <button id="paste-selection-button" type="button" title="Paste selection (Ctrl+V / Cmd+V)" disabled>PASTE</button>
@@ -201,14 +213,8 @@
                         <button type="button" data-laser-layer="G" aria-pressed="false">G</button>
                         <button type="button" data-laser-layer="B" aria-pressed="false">B</button>
                     </div>
-                    <div id="map-view-controls" aria-label="Map view controls">
-                        <button id="pan-mode-button" type="button" aria-pressed="false">
-                            PAN: OFF
-                        </button>
-                        <button id="center-view-button" type="button">
-                            CENTER
-                        </button>
                     </div>
+
 
                 </div>
                 <div id="canvas-viewport" aria-label="Map workspace">
@@ -320,7 +326,7 @@
     </section>
 
 
-    <script type="module" src="./js/editor.js"></script>
+    <script type="module" src="./js/editor.js?v=20261120-mobile"></script>
 
 </body>
 
