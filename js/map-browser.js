@@ -26,11 +26,10 @@ export function createMapBrowser(root, onSelect, { getBestTime = () => null } = 
             root.closest("dialog")?.scrollTo({ top: 0, behavior: "auto" });
         },
         onClose() {
-            list.hidden = false;
-            if (searchControls) searchControls.hidden = false;
-            pagination.hidden = false;
-            status.hidden = false;
-            refresh.hidden = false;
+            if (pageIndex < 0) {
+                showList();
+                void load(0);
+            } else render();
         }
     });
     let controller = null;
@@ -153,6 +152,7 @@ export function createMapBrowser(root, onSelect, { getBestTime = () => null } = 
     next.addEventListener("click", () => void load(pageIndex + 1));
     controls();
     return {
+        openPreview: (map, response) => preview.open(map, response),
         refresh: () => load(0, true),
         cancel() { preview.cancel(); controller?.abort(); controller = null; busy = false; controls(); }
     };

@@ -4,6 +4,7 @@ import { GameObject } from "./object.js";
 import { drawColorTexture } from "./texture.js";
 
 const jumpSoundVolume = 0.1;
+const COYOTE_TIME = 0.04;
 
 export class Player extends GameObject {
 
@@ -24,6 +25,7 @@ export class Player extends GameObject {
 
     // 바닥 판정
     #isGrounded = false;
+    #coyoteRemaining = 0;
 
     // 스폰
     #spawnX;
@@ -124,12 +126,13 @@ export class Player extends GameObject {
     #jump() {
         if (!this.inputEnabled) return;
 
-        if (!this.#isGrounded) {
+        if (!this.#isGrounded && this.#coyoteRemaining <= 0) {
             return;
         }
 
         this.vy = -820;
         this.#isGrounded = false;
+        this.#coyoteRemaining = 0;
         this.#onJump?.();
 
         this.#jumpSound.volume = jumpSoundVolume;
@@ -146,6 +149,7 @@ export class Player extends GameObject {
         this.vy = 0;
 
         this.#isGrounded = false;
+        this.#coyoteRemaining = 0;
 
         // 시각 효과 초기화
         this.#stretch = 0;
@@ -156,6 +160,7 @@ export class Player extends GameObject {
     setGrounded(value) {
 
         this.#isGrounded = value;
+        if (value) this.#coyoteRemaining = COYOTE_TIME;
     }
 
     get isGrounded() {
@@ -164,6 +169,7 @@ export class Player extends GameObject {
     }
 
     update(deltaTime) {
+        this.#coyoteRemaining = Math.max(0, this.#coyoteRemaining - deltaTime);
 
         const acceleration =
             this.#isGrounded

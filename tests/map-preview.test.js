@@ -66,6 +66,20 @@ test('cached preview avoids repeated fetches; refresh can clear the cache', asyn
     await c.preview.open({ id: '1', title: 'Map' });
     assert.equal(count, 2);
 });
+
+test('returning from a cleared map uses its loaded data and displays the new best time', async () => {
+    let best = null;
+    const c = setup(async () => { throw new Error('Returning must not depend on another download'); }, () => best);
+    await c.preview.open({ id: '12', title: 'Map' }, response);
+    c.preview.cancel();
+    best = 4.56;
+    await c.preview.open({ id: '12', title: 'Map' }, response);
+    assert.equal(c.root.hidden, false);
+    assert.equal(c.parts.get('play').disabled, false);
+    assert.equal(c.parts.get('meta').textContent, '#12 · 4 × 2 tiles · BEST 4.56 s');
+    await c.parts.get('play').events.click();
+    assert.deepEqual(c.events.at(-1), ['play', '12']);
+});
 test('invalid maps cannot play and back remains available', async () => {
     const c = setup(async () => ({ mapData: { width: 129 } }));
     await c.preview.open({ id: '1', title: 'Bad map' });

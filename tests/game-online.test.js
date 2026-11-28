@@ -176,8 +176,8 @@ test('materialization counts coverage across adjacent blocks and ignores inactiv
   }
 });
 
-test('switching layers keeps jumps on a solid floor and removes them on a disappearing floor', () => {
-  for (const floor of ['W', 'R']) {
+test('switching layers preserves coyote jumps briefly after a floor disappears', () => {
+  for (const floor of ['W', 'R']) for (const delay of [0, 8]) {
     const game = new Game(canvas(), stage(floor));
     try {
       for (let i = 0; i < 60; i++) game.update(1 / 60);
@@ -185,10 +185,33 @@ test('switching layers keeps jumps on a solid floor and removes them on a disapp
       assert.equal(before.y, 96, 'player has landed on the floor');
       game.cycleLayer();
       assert.equal(game.getOnlineState().layer, 'G');
+      for (let i = 0; i < delay; i++) game.update(1 / 60);
+      const jumpY = game.getOnlineState().y;
       game.jump();
       game.update(1 / 60);
-      if (floor === 'W') assert.ok(game.getOnlineState().y < before.y, 'normal grounded jumping still works');
-      else assert.ok(game.getOnlineState().y > before.y, 'removed support cannot grant an extra jump');
+      if (floor === 'W' || delay === 0) assert.ok(game.getOnlineState().y < jumpY, 'grounded or immediate coyote jump works');
+      else assert.ok(game.getOnlineState().y > jumpY, 'disappearing support cannot grant jumps after the coyote window');
+    } finally { game.stop(); }
+  }
+});
+
+test('walking off an edge allows a late jump in both solo and online play', () => {
+  for (const online of [false, true]) {
+    const data = stage();
+    for (let x = 1; x < 4; x++) data.map[2][x] = {};
+    const game = new Game(canvas(), data, null, false, online);
+    try {
+      for (let i = 0; i < 60; i++) game.update(1 / 60);
+      game.setInput('right', true);
+      for (let i = 0; i < 60 && game.getOnlineState().x < 64; i++) game.update(1 / 60);
+      assert.ok(game.getOnlineState().x >= 64, 'the player has fully left the platform');
+      game.setInput('right', false);
+      game.update(1 / 60);
+      const before = game.getOnlineState().y;
+      assert.ok(before > 96, 'the player is already falling');
+      game.jump();
+      game.update(1 / 60);
+      assert.ok(game.getOnlineState().y < before, 'coyote jump reverses the fall');
     } finally { game.stop(); }
   }
 });
@@ -467,18 +490,49 @@ test('active laser contact respawns the player; changing layer activates a previ
     color: Array.from({ length: 6 }, (_, y) => Array.from({ length: 8 }, (_, x) => y === 2 && x === 0 ? 'G' : y === 5 ? 'W' : '.')),
     object: Array.from({ length: 6 }, (_, y) => Array.from({ length: 8 }, (_, x) => y === 2 && x === 0 ? 'c' : y === 2 && x === 3 ? '@' : y === 5 ? '#' : '.'))
   } });
-  const game = new Game(canvas(), data);
+  const c = canvas();
+  const game = new Game(c, data);
+  const time = () => { c.texts.length = 0; game.draw(0); return Number(c.texts.find(t => t.startsWith('TIME ')).split(' ')[1]); };
   try {
     for (let i = 0; i < 42; i++) game.update(1 / 60);
     const spawn = game.getOnlineState();
     game.update(1 / 60);
     assert.ok(game.getOnlineState().y > spawn.y, 'inactive green beam is safe in red');
+    assert.ok(time() > 0, 'time has started before contact');
     game.cycleLayer();
     game.update(1 / 60);
     assert.equal(game.getOnlineState().y, spawn.y, 'newly active green beam kills immediately');
+    assert.equal(time(), 0, 'death resets the attempt timer');
     game.draw();
     game.retry();
     assert.equal(game.getOnlineState().layer, 'R');
+  } finally { game.stop(); }
+});
+
+test('falling out of the map resets the attempt timer on respawn', () => {
+  const data = stage();
+  data.map[2] = Array.from({ length: 4 }, () => ({}));
+  const c = canvas();
+  const game = new Game(c, data);
+  const time = () => { c.texts.length = 0; game.draw(0); return Number(c.texts.find(t => t.startsWith('TIME ')).split(' ')[1]); };
+  try {
+    let previousY = game.getOnlineState().y;
+    let respawned = false;
+    for (let i = 0; i < 600; i++) {
+      const before = time();
+      game.update(1 / 60);
+      const y = game.getOnlineState().y;
+      if (y < previousY) {
+        assert.ok(before > 0);
+        assert.equal(time(), 0);
+        respawned = true;
+        break;
+      }
+      previousY = y;
+    }
+    assert.equal(respawned, true, 'the player fell past the map boundary and returned to spawn');
+    game.update(1 / 60);
+    assert.ok(time() > 0, 'a new attempt starts counting from zero');
   } finally { game.stop(); }
 });
 

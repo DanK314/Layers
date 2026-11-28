@@ -1,0 +1,32 @@
+html {
+    background: #000;
+}
+
+html.page-entering body {
+    visibility: hidden;
+}
+
+#page-transition-overlay {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: #000;
+    opacity: 1;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+    z-index: 2147483647;
+}
+
+#page-transition-overlay::backdrop {
+    background: transparent;
+    pointer-events: none;
+}
+
+#page-transition-overlay.covering {
+    pointer-events: auto;
+}
+

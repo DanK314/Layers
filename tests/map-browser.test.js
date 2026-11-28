@@ -18,9 +18,11 @@ function setup() {
     const searches = [];
     let fail = false;
     let pending = null;
+    let previewOptions;
+    const previewCalls = [];
     const context = vm.createContext({
         AbortController, setTimeout, clearTimeout, Intl, Date,
-        createMapPreview: () => ({ open() {}, cancel() {}, clearCache() {} }),
+        createMapPreview: (root, options) => { previewOptions = options; return { open(...args) { previewCalls.push(args); }, cancel() {}, clearCache() {} }; },
         document: { createElement: () => new Element() },
         listMaps: async ({ cursor, search }) => {
             searches.push(search);
@@ -34,7 +36,7 @@ function setup() {
     vm.runInContext(source + '\nglobalThis.create = createMapBrowser;', context);
     const root = { querySelector: selector => parts.get(selector === ".map-pagination" ? "pagination" : selector.slice(10, -1)), closest: () => null };
     const browser = context.create(root, () => {});
-    return { browser, parts, calls, searches, deferNext() { let resolve; pending = new Promise(done => { resolve = done; }); return resolve; }, setFail(value) { fail = value; } };
+    return { browser, parts, calls, searches, previewOptions, previewCalls, deferNext() { let resolve; pending = new Promise(done => { resolve = done; }); return resolve; }, setFail(value) { fail = value; } };
 }
 const settled = () => new Promise(resolve => setImmediate(resolve));
 
@@ -110,4 +112,31 @@ test('a late response from an earlier search cannot replace the newest results',
     await settled();
     assert.equal(parts.get('list').children[0].children[0].children[0].textContent, 'Map 40');
     assert.equal(parts.get('refresh').disabled, false);
+});
+
+test('returning to a map preview preserves the search and page when going back to the list', async () => {
+    const c = setup();
+    await c.browser.refresh();
+    c.parts.get('search').value = 'castle';
+    c.parts.get('search-button').events.click(); await settled();
+    c.parts.get('next').events.click(); await settled();
+    c.browser.cancel();
+    const map = { id: '20', title: 'Map 20' };
+    const response = { title: 'Map 20', mapData: {} };
+    await c.browser.openPreview(map, response);
+    assert.deepEqual(c.previewCalls.at(-1), [map, response]);
+    const downloads = c.calls.length;
+    c.previewOptions.onClose();
+    assert.equal(c.parts.get('page').textContent, 'PAGE 2');
+    assert.equal(c.parts.get('search').value, 'castle');
+    assert.equal(c.calls.length, downloads, 'the existing list is reused');
+});
+
+test('shared-link completion can open a preview before the list has ever loaded', async () => {
+    const c = setup();
+    await c.browser.openPreview({ id: '12', title: 'Shared map' }, {});
+    assert.equal(c.calls.length, 0);
+    c.previewOptions.onClose(); await settled();
+    assert.equal(c.parts.get('page').textContent, 'PAGE 1');
+    assert.equal(c.parts.get('list').children.length, 20);
 });

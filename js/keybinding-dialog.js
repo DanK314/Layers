@@ -30,8 +30,13 @@ export function setupKeyBindingDialog(dialog) {
         } catch (error) { status.textContent = error.message; }
     });
     dialog.querySelector('[data-binding-reset]').addEventListener('click', () => { capture = null; const saved = keyBindings.reset(); status.textContent = saved ? 'Default keys restored.' : 'Defaults applied for this session.'; render(); });
-    dialog.querySelector('[data-binding-close]').addEventListener('click', () => dialog.close());
+    dialog.querySelector('[data-binding-close]').addEventListener('click', () => void window.pageTransitions.closeDialog(dialog));
     dialog.addEventListener('close', () => { capture = null; render(); });
     render();
-    return () => { capture = null; status.textContent = 'Select an action to change its key.'; render(); dialog.showModal(); buttons.get('left').focus(); };
+    return () => {
+        capture = null;
+        status.textContent = 'Select an action to change its key.';
+        render();
+        void window.pageTransitions.openDialog(dialog, () => buttons.get('left').focus());
+    };
 }

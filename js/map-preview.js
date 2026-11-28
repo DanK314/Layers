@@ -106,7 +106,7 @@ export function createMapPreview(root, { onSelect, getBestTime = () => null, onO
         mapData = null;
         root.hidden = true;
     }
-    async function open(map) {
+    async function open(map, loadedResponse = null) {
         cancel();
         const request = controller = new AbortController();
         const timeout = setTimeout(() => request.abort(), 15000);
@@ -120,7 +120,7 @@ export function createMapPreview(root, { onSelect, getBestTime = () => null, onO
         controls();
         onOpen();
         try {
-            const response = cache.get(map.id) || await loadMap(map.id, { signal: request.signal });
+            const response = loadedResponse || cache.get(map.id) || await loadMap(map.id, { signal: request.signal });
             if (controller !== request || request.signal.aborted) return;
             parseUserMapData(response);
             if (!cache.has(map.id)) {

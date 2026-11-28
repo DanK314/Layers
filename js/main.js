@@ -86,25 +86,25 @@ function renderStages() {
 function onCampaignStageCleared(index) {
     progress.complete(index);
     if (index === stageArray.length - 1) {
-        window.location.href = './ending.html';
+        void window.pageTransitions.navigate('./ending.html');
     }
 }
 
 function playStage(index) {
     if (gameStarted || !progress.isUnlocked(index)) return;
-    stageDialog.close();
     if (index === 0) {
-        window.location.href = './cutscene.html';
+        void window.pageTransitions.navigate('./cutscene.html');
     } else startGame(null, false, index);
 }
 continueButton.addEventListener('click', () => playStage(progress.resumeIndex));
-document.getElementById('close-stages').addEventListener('click', () => stageDialog.close());
+document.getElementById('close-stages').addEventListener('click', () => void window.pageTransitions.closeDialog(stageDialog));
 bindStageKeyboard(stageDialog, stageList, continueButton, document.getElementById('close-stages'));
 
 let selectedIndex = 0;
 
 let gameStarted = false;
 let userMapLoading = false;
+let currentUserMap = null;
 let game = null;
 const backgroundMusic = new Audio("./bgm/Layers.wav");
 const bgVolume = 0.0;
@@ -220,12 +220,11 @@ function selectMenu() {
 
         case "play":
             renderStages();
-            stageDialog.showModal();
-            continueButton.focus();
+            void window.pageTransitions.openDialog(stageDialog, () => continueButton.focus());
             break;
 
         case "online":
-            window.location.href = "./online.html";
+            void window.pageTransitions.navigate('./online.html');
             break;
 
         case "user-map":
@@ -233,8 +232,7 @@ function selectMenu() {
             break;
 
         case "how-to-play":
-            tutorialDialog.showModal();
-            closeTutorialButton.focus();
+            void window.pageTransitions.openDialog(tutorialDialog, () => closeTutorialButton.focus());
             break;
 
         case "map-maker":
@@ -329,8 +327,18 @@ function setupMobileControls() {
 ===================================== */
 
 function startGame(customStage = null, startFromSky = false, stageIndex = progress.resumeIndex, recordKey = null) {
+    if (gameStarted) return;
+    if (document.documentElement.classList.contains('starting-game')) {
+        launchGame(customStage, startFromSky, stageIndex, recordKey);
+    } else {
+        void window.pageTransitions.swap(() => launchGame(customStage, startFromSky, stageIndex, recordKey));
+    }
+}
+
+function launchGame(customStage, startFromSky, stageIndex, recordKey) {
 
     if (gameStarted) return;
+    document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
 
     gameStarted = true;
     playBackgroundMusic();
@@ -347,7 +355,10 @@ function startGame(customStage = null, startFromSky = false, stageIndex = progre
     game = new Game(
         canvas,
         customStage,
-        stageEnded => gameScreen.classList.toggle("stage-ended", stageEnded),
+        stageEnded => {
+            gameScreen.classList.toggle("stage-ended", stageEnded);
+            if (stageEnded && customStage && currentUserMap) returnToUserMap(currentUserMap);
+        },
         startFromSky,
         false,
         { recordKey, stageIndex: progress.isUnlocked(stageIndex) ? stageIndex : 0,
@@ -359,20 +370,14 @@ function startGame(customStage = null, startFromSky = false, stageIndex = progre
     const documentElement = document.documentElement;
 
     if (documentElement.classList.contains("starting-game")) {
-        requestAnimationFrame(() => {
-            documentElement.classList.add("fade-in");
-            window.setTimeout(() => {
-                documentElement.classList.remove("starting-game", "fade-in");
-            }, 650);
-        });
+        documentElement.classList.remove('starting-game');
+        window.pageTransitions.reveal();
     }
 }
 
-closeTutorialButton.addEventListener("click", () => tutorialDialog.close());
+closeTutorialButton.addEventListener("click", () => void window.pageTransitions.closeDialog(tutorialDialog));
 
-homeButton.addEventListener("click", () => {
-    if (!gameStarted) return;
-
+function showTitleScreen() {
     const homeUrl = new URL(window.location.href);
     homeUrl.searchParams.delete('startGame');
     window.history.replaceState(window.history.state, '', homeUrl.href);
@@ -382,10 +387,31 @@ homeButton.addEventListener("click", () => {
     backgroundMusic.currentTime = 0;
     game = null;
     gameStarted = false;
+    currentUserMap = null;
     gameScreen.classList.remove("active");
     gameScreen.classList.remove("stage-ended");
     titleScreen.classList.remove("hidden");
     updateMenu();
+}
+
+function returnToUserMap(map) {
+    if (!gameStarted || currentUserMap !== map) return;
+    game.freezeRace();
+    void window.pageTransitions.swap(async () => {
+        showTitleScreen();
+        selectedIndex = menuItems.findIndex(item => item.dataset.menu === 'user-map');
+        updateMenu();
+        userMapInput.value = map.id;
+        userMapError.hidden = true;
+        userMapDialog.showModal();
+        await mapBrowser.openPreview({ id: map.id, title: map.title }, map.response);
+        document.querySelector('[data-preview-play]').focus();
+    });
+}
+
+homeButton.addEventListener("click", () => {
+    if (!gameStarted) return;
+    void window.pageTransitions.swap(showTitleScreen);
 });
 
 retryButton.addEventListener("click", () => {
@@ -429,9 +455,10 @@ function openUserMapDialog() {
 
     userMapError.hidden = true;
     userMapInput.value = "";
-    userMapDialog.showModal();
-    void mapBrowser.refresh();
-    document.querySelector("[data-map-refresh]").focus();
+    void window.pageTransitions.openDialog(userMapDialog, () => {
+        void mapBrowser.refresh();
+        document.querySelector("[data-map-refresh]").focus();
+    });
 }
 
 async function startUserMap(mapIdInput, showDialogErrors = false) {
@@ -460,10 +487,7 @@ async function startUserMap(mapIdInput, showDialogErrors = false) {
         const response = await loadMap(mapId);
         const stage = parseUserMapData(response);
 
-        if (userMapDialog.open) {
-            userMapDialog.close();
-        }
-
+        currentUserMap = { id: mapId, title: response.title || 'Untitled', response };
         startGame(stage, false, 0, `user:${mapId}`);
     } catch (error) {
         console.error("User map loading failed:", error);
@@ -489,7 +513,7 @@ userMapForm.addEventListener("submit", event => {
 
 document.getElementById("cancel-user-map-button").addEventListener(
     "click",
-    () => userMapDialog.close()
+    () => void window.pageTransitions.closeDialog(userMapDialog)
 );
 
 
@@ -501,18 +525,7 @@ function openMapMaker() {
 
     if (gameStarted || userMapLoading || userMapDialog.open) return;
 
-    gameStarted = true;
-
-
-    titleScreen.classList.add("hidden");
-
-
-    setTimeout(() => {
-
-        window.location.href =
-            "./editor.html";
-
-    }, 250);
+    void window.pageTransitions.navigate('./editor.html');
 }
 
 
@@ -565,14 +578,6 @@ window.addEventListener(
 
     }
 );
-
-window.addEventListener("pageshow", (event) => {
-
-    if (event.persisted) {
-        window.location.reload();
-    }
-
-});
 
 /* =====================================
    INITIALIZE

@@ -386,7 +386,9 @@ function resize() {
     renderer.setSize(innerWidth, innerHeight);
 }
 window.addEventListener('resize', resize);
-window.addEventListener('keydown', event => { if (event.key === 'Escape') location.href = './index.html'; });
+window.addEventListener('keydown', event => {
+    if (event.key === 'Escape') void window.pageTransitions.navigate('./index.html');
+});
 document.getElementById('replay').addEventListener('click', () => {
     elapsed = 0;
     resetCubes();

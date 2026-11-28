@@ -2398,7 +2398,7 @@ function update(delta) {
 
 function onCutsceneEnd() {
 
-    window.location.href = "./index.html?startGame=1";
+    void window.pageTransitions.navigate('./index.html?startGame=1');
 }
 
 window.addEventListener('keydown', event => {

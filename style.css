@@ -106,21 +106,6 @@ html.starting-game #title-screen {
     display: none;
 }
 
-html.starting-game::after {
-    position: fixed;
-    inset: 0;
-    z-index: 1000;
-    background: #000000;
-    content: "";
-    opacity: 1;
-    pointer-events: none;
-    transition: opacity 0.65s ease;
-}
-
-html.starting-game.fade-in::after {
-    opacity: 0;
-}
-
 
 /* =====================================
    LOGO
@@ -178,9 +163,9 @@ html.starting-game.fade-in::after {
 
     color: #FFFFFF;
 
-    font-family: Arial, sans-serif;
+    font-family: "Orbitron", sans-serif;
 
-    font-size: 13px;
+    font-size: 15px;
 
     font-weight: 400;
 
@@ -240,7 +225,7 @@ html.starting-game.fade-in::after {
 
     margin-top: 36px;
 
-    font-family: Arial, sans-serif;
+    font-family: "Orbitron", sans-serif;
 
     font-size: 9px;
 
@@ -574,11 +559,13 @@ html.starting-game.fade-in::after {
 
 #game-actions {
     position: absolute;
-    top: 52px;
-    left: 24px;
+    top: max(80px, env(safe-area-inset-top, 0px));
+    left: max(24px, env(safe-area-inset-left, 0px));
     z-index: 2;
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
+    max-width: calc(100% - max(24px, env(safe-area-inset-left, 0px)) - max(24px, env(safe-area-inset-right, 0px)));
     opacity: 1;
     visibility: visible;
     transition: opacity 0.3s ease, visibility 0s linear;
@@ -603,6 +590,12 @@ html.starting-game.fade-in::after {
     letter-spacing: 1px;
     cursor: pointer;
     touch-action: manipulation;
+}
+
+@media (max-width: 600px) {
+    #game-actions {
+        top: max(120px, env(safe-area-inset-top, 0px));
+    }
 }
 
 #game-actions button:hover,
@@ -731,6 +724,65 @@ html.starting-game.fade-in::after {
         letter-spacing: 0.25em;
     }
 }
+/* Landscape title layout */
+@media (orientation: landscape) {
+    #title-screen {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 252px);
+        grid-template-rows: minmax(0, 1fr) auto;
+        column-gap: clamp(16px, 4vw, 64px);
+        padding: max(16px, env(safe-area-inset-top, 0px))
+            max(24px, env(safe-area-inset-right, 0px))
+            max(16px, env(safe-area-inset-bottom, 0px))
+            max(24px, env(safe-area-inset-left, 0px));
+    }
+
+    #logo-container {
+        position: static;
+        grid-column: 1;
+        grid-row: 1 / -1;
+        justify-self: center;
+        width: 100%;
+        max-width: 420px;
+        transform: none;
+    }
+
+    #logo {
+        width: 100%;
+        max-height: calc(100vh - 32px);
+        max-height: calc(100dvh - 32px);
+        object-fit: contain;
+    }
+
+    #menu {
+        grid-column: 2;
+        grid-row: 1;
+        justify-self: center;
+        width: 100%;
+        max-height: 100%;
+        min-height: 0;
+        gap: clamp(2px, 1vh, 8px);
+        gap: clamp(2px, 1dvh, 8px);
+        padding-right: 12px;
+        overflow-y: auto;
+    }
+
+    .menu-item {
+        flex-shrink: 0;
+        height: clamp(28px, 8vh, 46px);
+        height: clamp(28px, 8dvh, 46px);
+    }
+
+    #menu-helper {
+        grid-column: 2;
+        grid-row: 2;
+        justify-self: center;
+        margin-top: 12px;
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+}
+
 /* Recent user maps */
 #user-map-dialog { width: min(680px, calc(100% - 24px)); max-height: calc(100dvh - 32px); overflow-y: auto; border-radius: 8px; }
 #user-map-browser { border-bottom: 1px solid #333; padding-bottom: 18px; margin-bottom: 8px; }

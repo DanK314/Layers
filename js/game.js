@@ -433,6 +433,7 @@ export class Game {
         this.#explosionLightPoint = explosionPoint;
         this.#explosionLightTime = this.#explosionLightDuration;
         this.#player.respawn();
+        this.#stageTime = 0;
         this.#syncPlayerRendering();
         this.#spawnElapsed = 0;
         this.#particleSpawnTime = 0;
@@ -620,7 +621,7 @@ export class Game {
 
         const nextLayer = { R: "G", G: "B", B: "R" }[this.#activeLayer];
         this.#activeLayer = nextLayer;
-        // A disappearing floor cannot supply a jump before the next physics tick.
+        // Drop ground contact immediately; Player preserves the short coyote window.
         if (!this.#blocks.some(block =>
             block.isSolid(nextLayer) &&
             this.#player.x < block.x + block.w &&
@@ -769,6 +770,7 @@ export class Game {
         ) {
 
             this.#player.respawn();
+            this.#stageTime = 0;
             this.#syncPlayerRendering();
 
             return;
