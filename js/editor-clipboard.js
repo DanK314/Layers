@@ -1,5 +1,5 @@
 import { directionalCell } from './map-direction.js';
-import { rectangleBounds } from './editor-rectangle.js';
+import { rectangleBounds, fillRectangle } from './editor-rectangle.js';
 
 export function copyRegion(map, start, end) {
     const b = rectangleBounds(start, end, map.width, map.height);
@@ -30,9 +30,15 @@ export function pasteRegion(map, clip, target) {
     return changed;
 }
 
+export function cutRegion(map, start, end) {
+    const clip = copyRegion(map, start, end);
+    const changed = fillRectangle(map, start, end, '.', '.');
+    return { clip, changed };
+}
+
 export function clipboardShortcut(event) {
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.isComposing) return null;
     if (event.target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return null;
     const key = event.key.toLowerCase();
-    return key === 'c' ? 'copy' : key === 'v' ? 'paste' : null;
+    return key === 'c' ? 'copy' : key === 'x' ? 'cut' : key === 'v' ? 'paste' : null;
 }

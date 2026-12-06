@@ -1,0 +1,75 @@
+import { traceLasers, laserHitsPlayer } from './laser.js';
+
+export const PULSE_DURATION = 0.1; // Full beam flash, in seconds.
+const CHANNELS = ['R', 'G', 'B'];
+
+// Landing sources: pulses flash their whole route, while levers latch on/off.
+export class PulseBlocks {
+    constructor(map, tileSize = 64) {
+        this.tileSize = tileSize;
+        this.blocks = [];
+        for (let y = 0; y < map.length; y++) for (let x = 0; x < map[y].length; x++) {
+            const tile = map[y][x];
+            if (tile.type !== 'pulse' && tile.type !== 'lever') continue;
+            const routes = Object.fromEntries(CHANNELS.map(layer =>
+                [layer, tile[layer] ? traceLasers(map, layer, { x, y }) : []]));
+            this.blocks.push({ x, y, id: `${x},${y}`, tile, routes });
+        }
+        this.reset();
+    }
+
+    reset() {
+        this.enabled = new Map();
+        this.latched = new Set();
+        this.contacts = new Set();
+        this.activePaths = { R: [], G: [], B: [] };
+    }
+
+    isEnabled(x, y) {
+        return this.enabled.has(`${x},${y}`) || this.latched.has(`${x},${y}`);
+    }
+
+    update(player, layer, deltaTime = 0, previous = player) {
+        const contacts = new Set();
+        let changed = false;
+        for (const [id, remaining] of this.enabled) {
+            const next = remaining - Math.max(0, deltaTime);
+            if (next <= 1e-8) {
+                this.enabled.delete(id);
+                changed = true;
+            } else this.enabled.set(id, next);
+        }
+        for (const block of this.blocks) {
+            const x = block.x * this.tileSize, y = block.y * this.tileSize;
+            const onTop = player.isGrounded && block.tile[layer] &&
+                Math.abs(player.y + player.h - y) < 1e-7 &&
+                Math.min(player.x + player.w, x + this.tileSize) - Math.max(player.x, x) > 1e-7;
+            if (!onTop) continue;
+            contacts.add(block);
+            if (!this.contacts.has(block)) {
+                if (block.tile.type === 'lever') {
+                    // Walking onto a neighboring tile is not a landing.
+                    if (previous.y + player.h >= y - 1e-7) continue;
+                    if (this.latched.has(block.id)) this.latched.delete(block.id);
+                    else this.latched.add(block.id);
+                } else this.enabled.set(block.id, PULSE_DURATION);
+                changed = true;
+            }
+        }
+        this.contacts = contacts;
+        if (changed) {
+            const active = this.blocks.filter(block => this.isEnabled(block.x, block.y));
+            this.activePaths = Object.fromEntries(CHANNELS.map(channel =>
+                [channel, active.flatMap(block => block.routes[channel])]));
+        }
+    }
+
+    paths(layer) {
+        return this.activePaths[layer];
+    }
+
+    hitsPlayer(player, previous, layer) {
+        return this.paths(layer).some(path => path.segments.some(segment =>
+            laserHitsPlayer(segment, player, previous, this.tileSize)));
+    }
+}

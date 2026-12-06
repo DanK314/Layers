@@ -77,7 +77,7 @@
         const options = { duration: 1000, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
         // Hold the menu back while the logo settles, without changing layout.
         [menu, helper].forEach(element => element.animate(
-            [{ opacity: 0 }, { opacity: 1 }],
+            [{ opacity: 0 }, { opacity: window.getComputedStyle(element).opacity }],
             { duration: 300, delay: 700, fill: 'backwards' }
         ));
         const rect = logo.getBoundingClientRect();

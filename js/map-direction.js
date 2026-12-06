@@ -1,6 +1,6 @@
 export const LASER_CODES = 'abcdefgh';
 export const MIRROR_CODES = 'ijklmnop';
-export const DIRECTIONAL_OBJECTS = 'FLM';
+export const DIRECTIONAL_OBJECTS = 'FLMPNVAQDSX';
 
 // Missing directions retain legacy encoded orientations. New tiles have fixed defaults.
 export function directionalTile(code, value) {
@@ -8,6 +8,14 @@ export function directionalTile(code, value) {
     if (code === 'F' || /^[0-7]$/.test(code)) { type = 'airflow'; fallback = code === 'F' ? 0 : Number(code); }
     else if (code === 'L' || LASER_CODES.includes(code) && code?.length === 1) { type = 'laser'; fallback = code === 'L' ? 2 : LASER_CODES.indexOf(code); }
     else if (code === 'M' || MIRROR_CODES.includes(code) && code?.length === 1) { type = 'mirror'; fallback = code === 'M' ? 2 : MIRROR_CODES.indexOf(code); }
+    else if (code === 'S') { type = 'prism'; fallback = 2; }
+    else if (code === 'D') { type = 'delay'; fallback = 2; }
+    else if (code === 'V') { type = 'lever'; fallback = 2; }
+    else if (code === 'A') { type = 'and'; fallback = 2; }
+    else if (code === 'X') { type = 'xor'; fallback = 2; }
+    else if (code === 'Q') { type = 'or'; fallback = 2; }
+    else if (code === 'N') { type = 'not'; fallback = 2; }
+    else if (code === 'P') { type = 'pulse'; fallback = 2; }
     else return null;
     const direction = value === undefined || value === '.' ? fallback : Number(value);
     if (!Number.isInteger(direction) || direction < 0 || direction > 7) throw new Error('Direction must be 0–7 or ".".');
@@ -32,7 +40,7 @@ export function directionLayer(value, width, height) {
 export function directionalCell(code, value) {
     const tile = directionalTile(code, value);
     if (!tile) return { object: code, direction: '.' };
-    return { object: { airflow: 'F', laser: 'L', mirror: 'M' }[tile.type], direction: String(tile.direction) };
+    return { object: { airflow: 'F', laser: 'L', mirror: 'M', pulse: 'P', not: 'N', lever: 'V', and: 'A', or: 'Q', xor: 'X', delay: 'D', prism: 'S' }[tile.type], direction: String(tile.direction) };
 }
 
 export function normalizeDirectionalMap(map) {

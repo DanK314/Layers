@@ -52,55 +52,42 @@
                         OBJECT
                     </div>
 
-                    <div class="object-tool-strip" role="group" aria-label="Objects">
-                    <button class="object-button selected" data-object="." data-key="1">
-                        <span class="object-number">1</span>
-                        <span class="object-symbol">.</span>
-                        <span class="object-name">AIR</span>
-                    </button>
-
-                    <button class="object-button" data-object="#" data-key="2">
-                        <span class="object-number">2</span>
-                        <span class="object-symbol">#</span>
-                        <span class="object-name">BLOCK</span>
-                    </button>
-
-                    <button class="object-button" data-object="^" data-key="3">
-                        <span class="object-number">3</span>
-                        <span class="object-symbol">^</span>
-                        <span class="object-name">SPIKE</span>
-                    </button>
-
-                    <button class="object-button" data-object="O" data-key="4">
-                        <span class="object-number">4</span>
-                        <span class="object-symbol">O</span>
-                        <span class="object-name">MINI BLACKHOLE</span>
-                    </button>
-
-                    <button class="object-button" data-object="@" data-key="5">
-                        <span class="object-number">5</span>
-                        <span class="object-symbol">@</span>
-                        <span class="object-name">PLAYER</span>
-                    </button>
-
-                    <button class="object-button" data-object="$" data-key="6">
-                        <span class="object-number">6</span>
-                        <span class="object-symbol">$</span>
-                        <span class="object-name">GOAL</span>
-                    </button>
-
-                    <button class="object-button" data-object="airflow" data-key="7" type="button">
-                        <span class="object-number">7</span>
-                        <span class="object-symbol">↑</span>
-                        <span class="object-name">AIRFLOW</span>
-                    </button>
-                    <button class="object-button" data-object="laser" data-key="8" type="button">
-                        <span class="object-number">8</span><span class="object-symbol">◉</span><span class="object-name">LASER</span>
-                    </button>
-                    <button class="object-button" data-object="mirror" data-key="9" type="button">
-                        <span class="object-number">9</span><span class="object-symbol">╱</span><span class="object-name">MIRROR</span>
-                    </button>
+                    <div class="object-tabs" role="tablist" aria-label="Object categories">
+                        <button id="object-tab-terrain" type="button" role="tab" data-object-tab="terrain" aria-controls="object-panel-terrain" aria-selected="true" tabindex="0" title="Block, neon, light block and spike"><span>1</span> TERRAIN</button>
+                        <button id="object-tab-route" type="button" role="tab" data-object-tab="route" aria-controls="object-panel-route" aria-selected="false" tabindex="-1" title="Start and goal"><span>2</span> START / GOAL</button>
+                        <button id="object-tab-forces" type="button" role="tab" data-object-tab="forces" aria-controls="object-panel-forces" aria-selected="false" tabindex="-1" title="Black hole and airflow"><span>3</span> FORCES</button>
+                        <button id="object-tab-optics" type="button" role="tab" data-object-tab="optics" aria-controls="object-panel-optics" aria-selected="false" tabindex="-1" title="Lasers, mirrors, levers, delays and prisms"><span>4</span> OPTICS</button>
+                        <button id="object-tab-logic" type="button" role="tab" data-object-tab="logic" aria-controls="object-panel-logic" aria-selected="false" tabindex="-1" title="NOT, OR, AND and XOR gates"><span>5</span> LOGIC</button>
                     </div>
+                    <div id="object-panel-terrain" class="object-tool-strip" role="tabpanel" aria-labelledby="object-tab-terrain" data-object-panel="terrain">
+                        <button class="object-button" data-object="#" type="button"><span class="object-symbol">#</span><span class="object-name">BLOCK</span></button>
+                        <button class="object-button" data-object="E" type="button" title="Solid for players, transparent to lasers; glows only while active and crossed by a beam"><span class="object-symbol">▣</span><span class="object-name">NEON</span></button>
+                        <button class="object-button" data-object="T" type="button" title="Solid only while active and crossed by a laser; always transmits light"><span class="object-symbol">▱</span><span class="object-name">LIGHT BLOCK</span></button>
+                        <button class="object-button" data-object="^" type="button"><span class="object-symbol">▲</span><span class="object-name">SPIKE</span></button>
+                    </div>
+                    <div id="object-panel-route" class="object-tool-strip" role="tabpanel" aria-labelledby="object-tab-route" data-object-panel="route" hidden>
+                        <button class="object-button" data-object="@" type="button"><span class="object-symbol">@</span><span class="object-name">START</span></button>
+                        <button class="object-button" data-object="$" type="button"><span class="object-symbol">$</span><span class="object-name">GOAL</span></button>
+                    </div>
+                    <div id="object-panel-forces" class="object-tool-strip" role="tabpanel" aria-labelledby="object-tab-forces" data-object-panel="forces" hidden>
+                        <button class="object-button" data-object="O" type="button"><span class="object-symbol">O</span><span class="object-name">BLACKHOLE</span></button>
+                        <button class="object-button" data-object="airflow" type="button"><span class="object-symbol">↑</span><span class="object-name">AIRFLOW</span></button>
+                    </div>
+                    <div id="object-panel-optics" class="object-tool-strip" role="tabpanel" aria-labelledby="object-tab-optics" data-object-panel="optics" hidden>
+                        <button class="object-button" data-object="laser" type="button"><span class="object-symbol">◉</span><span class="object-name">LASER</span></button>
+                        <button class="object-button" data-object="mirror" type="button"><span class="object-symbol">╱</span><span class="object-name">MIRROR</span></button>
+                        <button class="object-button" data-object="P" type="button" title="Step on to flash the full laser path in the block color"><span class="object-symbol">▣</span><span class="object-name">PULSE</span></button>
+                        <button class="object-button" data-object="V" type="button" title="Land on the lever to toggle its laser"><span class="object-symbol">⚑</span><span class="object-name">LEVER</span></button>
+                        <button class="object-button" data-object="D" type="button" title="Delay both laser edges by 0.1 seconds; input is opposite the output"><span class="object-symbol">◷</span><span class="object-name">DELAY 0.1s</span></button>
+                        <button class="object-button" data-object="S" type="button" title="Directional prism: rear input splits to both sides; side input splits rearward and straight; front face blocks light"><span class="object-symbol">△</span><span class="object-name">PRISM</span></button>
+                    </div>
+                    <div id="object-panel-logic" class="object-tool-strip" role="tabpanel" aria-labelledby="object-tab-logic" data-object-panel="logic" hidden>
+                        <button class="object-button" data-object="N" type="button" title="NOT gate: input on the rear face disables the output laser"><span class="object-symbol">▷○</span><span class="object-name">NOT GATE</span></button>
+                        <button class="object-button" data-object="Q" type="button" title="OR gate: either side input enables the output"><span class="object-symbol">≥1</span><span class="object-name">OR GATE</span></button>
+                        <button class="object-button" data-object="A" type="button" title="AND gate: both side inputs must be lit"><span class="object-symbol">&amp;</span><span class="object-name">AND GATE</span></button>
+                        <button class="object-button" data-object="X" type="button" title="XOR gate: exactly one side input enables the output"><span class="object-symbol">⊕</span><span class="object-name">XOR GATE</span></button>
+                    </div>
+                    <button class="object-button eraser-button selected" data-object="." data-key="Backspace" type="button" title="Select eraser (Backspace)"><span class="object-symbol">⌫</span><span class="object-name">ERASER</span><kbd>Backspace</kbd></button>
                     <div id="airflow-direction-picker" hidden>
                         <div class="palette-title">DIRECTION</div>
                         <div id="airflow-directions" role="group" aria-label="Airflow direction">

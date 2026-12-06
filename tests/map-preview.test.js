@@ -1,5 +1,6 @@
+import { drawNeonBlock, drawLightBlock, neonLightCells } from '../js/neon.js';
 import { directionalTile } from '../js/map-direction.js';
-import { opticalTile, drawOpticalTile, opticsMap, traceLasers, drawLaserPaths } from '../js/laser.js';
+import { opticalTile, drawOpticalTile, opticsMap, LaserCircuit, drawLaserPaths } from '../js/laser.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -30,7 +31,7 @@ function setup(load = async () => response, getBestTime = () => null) {
     parts.get('canvas').getContext = () => ctx;
     const layers = ['ALL', 'R', 'G', 'B'].map(layer => ({ ...element(), dataset: { previewLayer: layer } }));
     const root = { hidden: true, querySelector: selector => parts.get(selector.slice(14, -1)), querySelectorAll: () => layers };
-    const context = vm.createContext({ AbortController, setTimeout, clearTimeout, directionalTile, opticalTile, drawOpticalTile, opticsMap, traceLasers, drawLaserPaths, airflowDirection, drawAirflow, parseUserMapData, loadMap: load });
+    const context = vm.createContext({ drawNeonBlock, drawLightBlock, neonLightCells, AbortController, setTimeout, clearTimeout, directionalTile, opticalTile, drawOpticalTile, opticsMap, LaserCircuit, drawLaserPaths, airflowDirection, drawAirflow, parseUserMapData, loadMap: load });
     vm.runInContext(source + '\nglobalThis.create = createMapPreview;', context);
     const events = [];
     const preview = context.create(root, { getBestTime, onSelect: async id => events.push(['play', id]), onOpen: () => events.push(['open']), onClose: () => events.push(['close']) });

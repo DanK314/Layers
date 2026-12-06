@@ -156,7 +156,7 @@ test('Worker accepts all optical cells and preserves them through upload and dow
         const statement = db.prepare(sql);
         return { run: async () => ({ meta: statement.run(...values) }), first: async () => statement.get(...values) ?? null };
     } }; } } };
-    const cells = [...`@${OPTICAL_CODES}$`];
+    const cells = [...`@${OPTICAL_CODES}PNVAQDSETX$`];
     const mapData = { width: cells.length, height: 1, color: [cells.map(() => 'W')], object: [cells] };
     const response = await worker.fetch(new Request('https://maps.example/api/maps', { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.1' }, body: JSON.stringify({ title: 'Optical test', mapData }) }), env);
     assert.equal(response.status, 201, JSON.stringify(await response.clone().json()));

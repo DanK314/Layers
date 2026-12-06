@@ -554,3 +554,297 @@ test('a colored mirror redirects a white laser into the player only in its activ
     } finally { game.stop(); }
   }
 });
+
+test('pulse blocks support the player and instant upward flashes can hit the shooter', () => {
+  for (const direction of [2, 0]) {
+    const data = stage();
+    data.map[2][0] = { type: 'pulse', R: true, G: true, B: false, direction };
+    const c = canvas();
+    const game = new Game(c, data);
+    const heights = [];
+    try {
+      for (let i = 0; i < 100; i++) {
+        game.update(1 / 60);
+        if (i > 60) heights.push(game.getOnlineState().y);
+      }
+      game.draw(0);
+      if (direction === 2) {
+        assert.ok(heights.every(y => y === 96), 'sideways pulse leaves the player standing on the solid block');
+        game.jump();
+        game.update(1 / 60);
+        assert.ok(game.getOnlineState().y < 96, 'pulse block grants a normal grounded jump');
+      } else {
+        assert.ok(heights.some(y => y === 80), 'upward pulse returns the player to the spawn position');
+      }
+    } finally { game.stop(); }
+  }
+});
+
+test('NOT output is lethal by default and rear input suppresses it in the actual game', () => {
+  for (const input of [false, true]) {
+    const data = parseUserMapData({ mapData: {
+      width: 6, height: 6,
+      color: Array.from({ length: 6 }, (_, y) => Array.from({ length: 6 }, (_, x) => x === 2 && (y === 2 || input && y === 4) ? 'R' : '.')),
+      object: Array.from({ length: 6 }, (_, y) => Array.from({ length: 6 }, (_, x) => x === 2 && y === 0 ? '@' : x === 2 && y === 2 ? 'N' : input && x === 2 && y === 4 ? 'L' : '.')),
+      direction: Array.from({ length: 6 }, (_, y) => Array.from({ length: 6 }, (_, x) => x === 2 && (y === 2 || y === 4) ? '0' : '.'))
+    } });
+    const game = new Game(canvas(), data);
+    try {
+      for (let i = 0; i < 100; i++) game.update(1 / 60);
+      if (input) assert.equal(game.getOnlineState().y, 96, 'player lands safely on the gate when its output is off');
+      else assert.equal(game.getOnlineState().y, 16, 'default upward output respawns the player');
+      game.draw(0);
+      game.retry();
+      for (let i = 0; i < 100; i++) game.update(1 / 60);
+      assert.equal(game.getOnlineState().y, input ? 96 : 16, 'retry restores the circuit consistently');
+    } finally { game.stop(); }
+  }
+});
+
+test('walking onto a lever leaves it off, but jumping and landing activates its laser', () => {
+  const data = parseUserMapData({ mapData: {
+    width: 5, height: 4,
+    color: Array.from({ length: 4 }, (_, y) => Array.from({ length: 5 }, (_, x) => y === 3 || y === 2 && x === 3 ? 'R' : '.')),
+    object: Array.from({ length: 4 }, (_, y) => Array.from({ length: 5 }, (_, x) => y === 3 ? x === 2 ? 'V' : '#' : y === 2 && x === 1 ? '@' : y === 2 && x === 3 ? '#' : '.')),
+    direction: Array.from({ length: 4 }, (_, y) => Array.from({ length: 5 }, (_, x) => y === 3 && x === 2 ? '0' : '.'))
+  } });
+  const game = new Game(canvas(), data);
+  try {
+    for (let i = 0; i < 60; i++) game.update(1 / 60);
+    game.setInput('right', true);
+    for (let i = 0; i < 20; i++) game.update(1 / 60);
+    game.setInput('right', false);
+    for (let i = 0; i < 30; i++) game.update(1 / 60);
+    assert.deepEqual(game.getOnlineState(), { x: 160, y: 160, layer: 'R' }, 'walking onto the lever does not trigger its upward laser');
+    game.jump();
+    game.update(1 / 60);
+    assert.ok(game.getOnlineState().y < 160);
+    for (let i = 0; i < 120; i++) game.update(1 / 60);
+    assert.equal(game.getOnlineState().x, 80, 'landing activates the upward laser and returns the player to spawn');
+    game.draw(0);
+  } finally { game.stop(); }
+});
+
+test('delay uses gameplay time, pauses during countdown and makes its beam lethal after 0.1s', () => {
+  const data = parseUserMapData({ mapData: {
+    width: 6, height: 6,
+    color: Array.from({ length: 6 }, (_, y) => Array.from({ length: 6 }, (_, x) => x === 2 && (y === 2 || y === 4) ? 'R' : '.')),
+    object: Array.from({ length: 6 }, (_, y) => Array.from({ length: 6 }, (_, x) => x === 2 && y === 0 ? '@' : x === 2 && y === 2 ? 'D' : x === 2 && y === 4 ? 'L' : '.')),
+    direction: Array.from({ length: 6 }, (_, y) => Array.from({ length: 6 }, (_, x) => x === 2 && (y === 2 || y === 4) ? '0' : '.'))
+  } });
+  const c = canvas();
+  const game = new Game(c, data, null, false, true);
+  try {
+    game.setCountdownPaused(true);
+    for (let i = 0; i < 60; i++) game.update(1 / 60);
+    game.setCountdownPaused(false);
+    for (let i = 0; i < 5; i++) game.update(1 / 60);
+    assert.ok(game.getOnlineState().y > 16, 'the player can fall through the still-unlit output');
+    game.draw(0);
+    assert.equal(c.texts.includes('0.1s'), false, 'delay housing uses a gauge without a duration label');
+    game.update(1 / 60);
+    assert.equal(game.getOnlineState().y, 16, 'six physics frames complete the 0.1s delay and the beam respawns the player');
+  } finally { game.stop(); }
+});
+
+test('a white delay beam remains visible for 0.1s after changing away from a red input', () => {
+  const data = parseUserMapData({ mapData: {
+    width: 6, height: 6,
+    color: Array.from({ length: 6 }, (_, y) => Array.from({ length: 6 }, (_, x) => y === 2 && x === 0 ? 'R' : y === 2 && x === 2 ? 'W' : '.')),
+    object: Array.from({ length: 6 }, (_, y) => Array.from({ length: 6 }, (_, x) => y === 0 && x === 0 ? '@' : y === 2 && x === 0 ? 'L' : y === 2 && x === 2 ? 'D' : '.')),
+    direction: Array.from({ length: 6 }, (_, y) => Array.from({ length: 6 }, (_, x) => y === 2 && (x === 0 || x === 2) ? '2' : '.'))
+  } });
+  const c = canvas(), ctx = c.getContext('2d');
+  const game = new Game(c, data, null, false, true);
+  const beamVisible = () => {
+    let cores = 0;
+    ctx.stroke = () => {
+      if (Math.abs(ctx.globalAlpha - 0.85) < 1e-8 && Math.abs(ctx.lineWidth - 120 * 0.018) < 1e-8) cores++;
+    };
+    game.draw(0);
+    return cores > 0;
+  };
+  try {
+    game.setCountdownPaused(true); game.setCountdownPaused(false);
+    for (let i = 0; i < 12; i++) game.update(1 / 60);
+    game.cycleLayer();
+    assert.equal(game.getOnlineState().layer, 'G');
+    assert.equal(beamVisible(), true, 'the new layer still shows the stored white output');
+    for (let i = 0; i < 5; i++) game.update(1 / 60);
+    assert.equal(beamVisible(), true);
+    game.update(1 / 60);
+    assert.equal(beamVisible(), false, 'only the delayed falling edge switches off the output');
+  } finally { game.stop(); }
+});
+
+test('neon supports jumping while active and stops supporting the player in another layer', () => {
+  const data = stage('R');
+  for (const tile of data.map[2]) tile.type = 'neon';
+  const game = new Game(canvas(), data);
+  try {
+    for (let i = 0; i < 70; i++) game.update(1 / 60);
+    assert.equal(game.getOnlineState().y, 96);
+    game.jump(); game.update(1 / 60);
+    assert.ok(game.getOnlineState().y < 96);
+    for (let i = 0; i < 80; i++) game.update(1 / 60);
+    assert.equal(game.getOnlineState().y, 96);
+    game.cycleLayer();
+    for (let i = 0; i < 5; i++) game.update(1 / 60);
+    assert.ok(game.getOnlineState().y > 96);
+    game.draw(0);
+  } finally { game.stop(); }
+});
+
+test('neon glows only in its active layer while the laser still passes through it in other layers', () => {
+  const data = parseUserMapData({ mapData: {
+    width: 6, height: 6,
+    color: Array.from({ length: 6 }, (_, y) => Array.from({ length: 6 }, (_, x) => y === 2 && x === 0 ? 'W' : y === 2 && x === 2 ? 'R' : '.')),
+    object: Array.from({ length: 6 }, (_, y) => Array.from({ length: 6 }, (_, x) => y === 0 && x === 0 ? '@' : y === 2 && x === 0 ? 'L' : y === 2 && x === 2 ? 'E' : '.')),
+    direction: Array.from({ length: 6 }, (_, y) => Array.from({ length: 6 }, (_, x) => y === 2 && x === 0 ? '2' : '.'))
+  } });
+  const c = canvas(), ctx = c.getContext('2d');
+  const game = new Game(c, data);
+  const draw = () => {
+    let glows = 0, beams = 0;
+    ctx.strokeRect = () => { if (ctx.shadowBlur > 0) glows++; };
+    ctx.stroke = () => { if (Math.abs(ctx.globalAlpha - 0.85) < 1e-8 && Math.abs(ctx.lineWidth - 120 * 0.018) < 1e-8) beams++; };
+    game.draw(0);
+    return { glows, beams };
+  };
+  try {
+    for (let i = 0; i < 70; i++) game.update(1 / 60);
+    const red = draw();
+    assert.ok(red.glows > 0); assert.ok(red.beams > 0);
+    game.cycleLayer();
+    const green = draw();
+    assert.equal(green.glows, 0, 'inactive neon has no glow');
+    assert.ok(green.beams > 0, 'white laser remains visible through inactive neon');
+  } finally { game.stop(); }
+});
+
+function lightBlockStage(source = true, delay = false) {
+  return parseUserMapData({ mapData: {
+    width: 6, height: 6,
+    color: Array.from({ length: 6 }, (_, y) => Array.from({ length: 6 }, (_, x) => y === 3 && x === 0 && source ? 'R' : y === 3 && (x === 4 || delay && x === 2) ? 'W' : '.')),
+    object: Array.from({ length: 6 }, (_, y) => Array.from({ length: 6 }, (_, x) => y === 0 && x === 4 ? '@' : y === 3 && x === 0 && source ? 'L' : y === 3 && x === 4 ? 'T' : y === 3 && x === 2 && delay ? 'D' : '.'))
+  } });
+}
+
+test('laser-powered blocks support landing and jumping; unlit or inactive blocks are passable', () => {
+  for (const source of [true, false]) {
+    const game = new Game(canvas(), lightBlockStage(source));
+    try {
+      for (let i = 0; i < 90; i++) game.update(1 / 60);
+      if (source) {
+        assert.equal(game.getOnlineState().y, 160);
+        game.jump(); game.update(1 / 60);
+        assert.ok(game.getOnlineState().y < 160);
+        for (let i = 0; i < 60; i++) game.update(1 / 60);
+        assert.equal(game.getOnlineState().y, 160);
+        game.cycleLayer();
+        for (let i = 0; i < 5; i++) game.update(1 / 60);
+        assert.ok(game.getOnlineState().y > 160, 'a white platform vanishes when its red beam is absent in green');
+      } else assert.ok(game.getOnlineState().y > 160, 'no beam means no collision');
+      game.draw(0);
+    } finally { game.stop(); }
+  }
+});
+
+test('Delay output materializes a platform and its delayed falling edge removes floor support', () => {
+  const game = new Game(canvas(), lightBlockStage(true, true));
+  try {
+    for (let i = 0; i < 90; i++) game.update(1 / 60);
+    assert.equal(game.getOnlineState().y, 160, 'the delayed beam creates a solid landing');
+    game.cycleLayer();
+    for (let i = 0; i < 5; i++) game.update(1 / 60);
+    assert.equal(game.getOnlineState().y, 160, 'platform persists while the delayed output is still on');
+    for (let i = 0; i < 2; i++) game.update(1 / 60);
+    assert.ok(game.getOnlineState().y > 160, 'player falls after the delayed output switches off');
+    game.retry();
+    for (let i = 0; i < 90; i++) game.update(1 / 60);
+    assert.equal(game.getOnlineState().y, 160, 'retry rebuilds the powered collision world');
+  } finally { game.stop(); }
+});
+
+test('circuit housings are under the lighting mask while laser beams remain emissive', () => {
+  const data = parseUserMapData({ mapData: {
+    width: 6, height: 4,
+    color: [['.','.','.','.','.','.'], ['W','R','W','W','W','W'], ['.','.','.','.','.','.'], ['.','.','.','.','.','.']],
+    object: [['@','.','.','.','.','.'], ['L','E','N','A','Q','D'], ['.','.','.','.','.','.'], ['.','.','.','.','.','.']]
+  } });
+  const originalCreate = document.createElement;
+  let lightCanvas;
+  document.createElement = () => {
+    const result = canvas();
+    if (!lightCanvas) lightCanvas = result;
+    return result;
+  };
+  let game;
+  try {
+    const c = canvas(), ctx = c.getContext('2d'), events = [];
+    game = new Game(c, data);
+    ctx.strokeRect = () => events.push('housing');
+    ctx.drawImage = source => { if (source === lightCanvas) events.push('lighting'); };
+    ctx.stroke = () => { if (Math.abs(ctx.globalAlpha - 0.85) < 1e-8) events.push('beam'); };
+    game.draw(0);
+    const mask = events.indexOf('lighting');
+    assert.ok(mask > 0);
+    assert.ok(events.lastIndexOf('housing') < mask, 'every circuit and neon housing is drawn before the mask');
+    assert.ok(events.indexOf('beam') > mask, 'beam visibility is independent of the mask');
+  } finally { game?.stop(); document.createElement = originalCreate; }
+});
+
+test('a lit active neon illuminates its surroundings beyond the player flashlight; unlit and inactive neon do not', () => {
+  const originalCreate = document.createElement;
+  const originalWidth = window.innerWidth;
+  window.innerWidth = 1920;
+  try {
+    for (const [object, color, source, expected] of [['E','R','L',2], ['E','G','L',1], ['E','R','P',1], ['T','R','L',1]]) {
+      const lights = [];
+      let lightCanvas;
+      document.createElement = () => {
+        const result = canvas();
+        if (!lightCanvas) {
+          lightCanvas = result;
+          result.getContext('2d').createRadialGradient = (...args) => {
+            lights.push(args); return { addColorStop() {} };
+          };
+        }
+        return result;
+      };
+      const data = parseUserMapData({ mapData: {
+        width: 24, height: 10,
+        color: Array.from({ length: 10 }, (_, y) => Array.from({ length: 24 }, (_, x) => y === 2 && x === 0 ? 'W' : y === 2 && x === 10 ? color : '.')),
+        object: Array.from({ length: 10 }, (_, y) => Array.from({ length: 24 }, (_, x) => y === 0 && x === 0 ? '@' : y === 2 && x === 0 ? source : y === 2 && x === 10 ? object : '.'))
+      } });
+      const game = new Game(canvas(), data);
+      try {
+        game.draw(0);
+        assert.equal(lights.length, expected, `${source} -> ${color} ${object}`);
+        if (expected === 2) {
+          assert.ok(Math.hypot(lights[1][0] - lights[0][0], lights[1][1] - lights[0][1]) > lights[0][5], 'neon is outside the player light radius');
+          assert.ok(lights[1][5] > 64 * 1.125, 'its light reaches surrounding tiles');
+          game.cycleLayer(); lights.length = 0; game.draw(0);
+          assert.equal(lights.length, 1, 'deactivating the neon removes its independent light');
+        }
+      } finally { game.stop(); }
+    }
+  } finally { document.createElement = originalCreate; window.innerWidth = originalWidth; }
+});
+
+test('XOR output is lethal for exactly one lit input and turns off when both inputs are lit', () => {
+  for (const both of [false, true]) {
+    const data = parseUserMapData({ mapData: {
+      width: 7, height: 6,
+      color: Array.from({ length: 6 }, (_, y) => Array.from({ length: 7 }, (_, x) => y === 2 && (x === 0 || x === 3 || both && x === 6) ? 'R' : '.')),
+      object: Array.from({ length: 6 }, (_, y) => Array.from({ length: 7 }, (_, x) => y === 0 && x === 3 ? '@' : y === 2 && x === 3 ? 'X' : y === 2 && (x === 0 || both && x === 6) ? 'L' : '.')),
+      direction: Array.from({ length: 6 }, (_, y) => Array.from({ length: 7 }, (_, x) => y === 2 ? x === 3 ? '0' : x === 0 ? '2' : x === 6 ? '6' : '.' : '.'))
+    } });
+    const game = new Game(canvas(), data);
+    try {
+      for (let i = 0; i < 100; i++) game.update(1 / 60);
+      assert.equal(game.getOnlineState().y, both ? 96 : 16);
+      game.draw(0);
+    } finally { game.stop(); }
+  }
+});

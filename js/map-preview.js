@@ -1,5 +1,6 @@
+import { drawNeonBlock, drawLightBlock, neonLightCells } from "./neon.js";
 import { directionalTile } from "./map-direction.js";
-import { opticalTile, drawOpticalTile, opticsMap, traceLasers, drawLaserPaths } from "./laser.js";
+import { opticalTile, drawOpticalTile, opticsMap, LaserCircuit, drawLaserPaths } from "./laser.js";
 import { drawAirflow } from "./airflow.js";
 import { loadMap } from "./map-api.js";
 import { parseUserMapData } from "./user-map.js";
@@ -19,6 +20,8 @@ export function drawMapPreview(canvas, map, layer = "ALL") {
     ctx.strokeStyle = "#383838";
     ctx.lineWidth = 1;
     ctx.strokeRect(left, top, map.width * tile, map.height * tile);
+    const circuit = new LaserCircuit(opticsMap(map));
+    const neonLights = Object.fromEntries(['R', 'G', 'B'].map(active => [active, neonLightCells(circuit.paths[active])]));
     for (let y = 0; y < map.height; y++) {
         for (let x = 0; x < map.width; x++) {
             const object = map.object[y][x];
@@ -32,6 +35,11 @@ export function drawMapPreview(canvas, map, layer = "ALL") {
             ctx.globalAlpha = layer === "ALL" || LAYERS[color]?.includes(layer) ? 1 : 0.18;
             if (object === "#") {
                 ctx.fillRect(px + inset, py + inset, tile - inset * 2, tile - inset * 2);
+            } else if (object === 'E' || object === 'T') {
+                const channels = layer === 'ALL' ? ['R', 'G', 'B'] : [layer];
+                const lit = channels.some(active => LAYERS[color]?.includes(active) && neonLights[active].has(`${x},${y}`));
+                const draw = object === 'T' ? drawLightBlock : drawNeonBlock;
+                draw(ctx, px, py, tile, ctx.fillStyle, lit);
             } else if (object === "^") {
                 ctx.beginPath();
                 ctx.moveTo(px + tile / 2, py + inset);
@@ -67,11 +75,10 @@ export function drawMapPreview(canvas, map, layer = "ALL") {
             ctx.restore();
         }
     }
-    const parsed = opticsMap(map);
     for (const active of layer === 'ALL' ? ['R', 'G', 'B'] : [layer]) {
         ctx.save();
         if (layer === 'ALL') ctx.globalAlpha = 0.45;
-        drawLaserPaths(ctx, traceLasers(parsed, active), tile, left, top);
+        drawLaserPaths(ctx, circuit.paths[active], tile, left, top);
         ctx.restore();
     }
 }

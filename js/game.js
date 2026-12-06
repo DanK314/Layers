@@ -1,17 +1,21 @@
 import { keyBindings } from "./keybindings.js";
 import { createCollisionWorld } from "./engine.js";
 import { bestTimes } from "./best-times.js";
+import { drawNeonBlock, drawLightBlock, neonLightCells, createNeonLighting } from "./neon.js";
+import { LightBlock } from "./light-block.js";
 import { Block } from "./block.js";
 import { stageArray } from "./map.js";
 import { Player } from "./player.js";
 import { Particle } from "./particle.js";
 import { Goal } from "./goal.js";
 import { Spike } from "./spike.js";
-import { traceLasers, laserHitsPlayer, drawLaserPaths, drawOpticalTile } from "./laser.js";
+import { LaserCircuit, laserHitsPlayer, drawLaserPaths, drawOpticalTile } from "./laser.js";
+import { PulseBlocks } from "./pulse-block.js";
 import { Airflow, applyAirflows } from "./airflow.js";
 import { MiniBlackhole } from "./mini-blackhole.js";
 
 const PLAYER_FLASHLIGHT_SIZE = 600;
+const NEON_LIGHT_RADIUS = 160;
 const LIGHT_RESOLUTION = 0.5;
 const CAMERA_SMOOTHING = 8;
 const CAMERA_VIEW_TILES = 12;
@@ -32,11 +36,18 @@ export class Game {
     #lightCtx;
 
     #blocks = [];
+    #opticalBodies = new WeakSet();
     #collisionWorlds = { R: [], G: [], B: [] };
     #spikes = [];
     #miniBlackholes = [];
     #airflows = [];
     #opticalTiles = [];
+    #neonTiles = [];
+    #lightBlocks = [];
+    #lightStatePaths = {};
+    #neonLighting = createNeonLighting();
+    #pulseBlocks;
+    #laserCircuit;
     #laserPaths = { R: [], G: [], B: [] };
     #particles = [];
     #particleSpawnTime = 0;
@@ -302,6 +313,9 @@ export class Game {
         this.#miniBlackholes = [];
         this.#airflows = [];
         this.#opticalTiles = [];
+        this.#neonTiles = [];
+        this.#lightBlocks = [];
+        this.#lightStatePaths = {};
         this.#particles = [];
         this.#particleSpawnTime = 0;
         this.#spawnElapsed = 0;
@@ -312,10 +326,13 @@ export class Game {
 
         this.#resize();
         this.#createBlocks(stage.map);
+        this.#pulseBlocks = new PulseBlocks(stage.map, this.#tileSize);
         this.#collisionWorlds = Object.fromEntries(['R', 'G', 'B'].map(layer => [layer,
             createCollisionWorld(this.#blocks.filter(block => block.isSolid(layer)).map(block => block.getCollisionData()))
         ]));
-        this.#laserPaths = Object.fromEntries(['R', 'G', 'B'].map(layer => [layer, traceLasers(stage.map, layer)]));
+        this.#laserCircuit = new LaserCircuit(stage.map, this.#activeLayer);
+        this.#laserPaths = this.#laserCircuit.paths;
+        this.#syncLightBlocks();
 
         const playerStart = stage.objects.player[0];
 
@@ -432,6 +449,9 @@ export class Game {
 
         this.#explosionLightPoint = explosionPoint;
         this.#explosionLightTime = this.#explosionLightDuration;
+        this.#pulseBlocks?.reset();
+        this.#laserCircuit?.reset();
+        this.#syncLightBlocks();
         this.#player.respawn();
         this.#stageTime = 0;
         this.#syncPlayerRendering();
@@ -457,7 +477,17 @@ export class Game {
                     tile.type !== "blackhole" &&
                     tile.type !== "airflow" &&
                     tile.type !== "laser" &&
-                    tile.type !== "mirror"
+                    tile.type !== "mirror" &&
+                    tile.type !== "pulse" &&
+                    tile.type !== "not" &&
+                    tile.type !== "and" &&
+                    tile.type !== "or" &&
+                    tile.type !== "xor" &&
+                    tile.type !== "lever" &&
+                    tile.type !== "delay" &&
+                    tile.type !== "prism" &&
+                    tile.type !== "neon" &&
+                    tile.type !== "lightBlock"
                 ) {
                     continue;
                 }
@@ -528,9 +558,11 @@ export class Game {
                  * 타입에 따라 객체를 생성한다.
                  */
 
-                if (tile.type === 'laser' || tile.type === 'mirror') {
+                if (tile.type === 'neon' || tile.type === 'lightBlock') this.#neonTiles.push({ ...tile, x: x * this.#tileSize, y: y * this.#tileSize, color });
+
+                if (tile.type === 'laser' || tile.type === 'mirror' || tile.type === 'pulse' || ['not', 'and', 'or', 'xor', 'lever', 'delay', 'prism'].includes(tile.type)) {
                     this.#opticalTiles.push({ ...tile, x: x * this.#tileSize, y: y * this.#tileSize, color });
-                    if (tile.type === 'mirror') continue;
+                    if (tile.type === 'mirror' || tile.type === 'prism') continue;
                 }
 
                 if (tile.type === "airflow") {
@@ -575,18 +607,42 @@ export class Game {
                  * 기본 타입은 Block이다.
                  */
 
-                this.#blocks.push(
-                    new Block(
-                        this.#ctx,
-                        x * this.#tileSize,
-                        y * this.#tileSize,
-                        color,
-                        rgb,
-                        options
-                    )
+                const BlockType = tile.type === 'lightBlock' ? LightBlock : Block;
+                const block = new BlockType(
+                    this.#ctx,
+                    x * this.#tileSize,
+                    y * this.#tileSize,
+                    color,
+                    rgb,
+                    options
                 );
+                // Optical tiles need solid collision bodies, but draw their own housing.
+                if (tile.type === 'lightBlock') this.#lightBlocks.push(block);
+                if (tile.type === 'lightBlock' || tile.type === 'neon' || tile.type === 'laser' || tile.type === 'pulse' || ['not', 'and', 'or', 'xor', 'lever', 'delay'].includes(tile.type)) this.#opticalBodies.add(block);
+                this.#blocks.push(block);
             }
         }
+    }
+
+    #syncLightBlocks() {
+        if (!this.#lightBlocks.length) return false;
+        let activeChanged = false;
+        for (const layer of ['R', 'G', 'B']) {
+            const paths = this.#laserPaths[layer];
+            if (this.#lightStatePaths[layer] === paths) continue;
+            this.#lightStatePaths[layer] = paths;
+            const lit = neonLightCells(paths);
+            let changed = false;
+            for (const block of this.#lightBlocks) {
+                const powered = lit.has(`${block.x / this.#tileSize},${block.y / this.#tileSize}`);
+                if (block.setPowered(layer, powered)) changed = true;
+            }
+            if (changed) {
+                this.#collisionWorlds[layer] = createCollisionWorld(this.#blocks.filter(block => block.isSolid(layer)).map(block => block.getCollisionData()));
+                if (layer === this.#activeLayer) activeChanged = true;
+            }
+        }
+        return activeChanged;
     }
 
     getOnlineState() {
@@ -621,6 +677,8 @@ export class Game {
 
         const nextLayer = { R: "G", G: "B", B: "R" }[this.#activeLayer];
         this.#activeLayer = nextLayer;
+        this.#laserCircuit.setActiveLayer(nextLayer);
+        this.#syncLightBlocks();
         // Drop ground contact immediately; Player preserves the short coyote window.
         if (!this.#blocks.some(block =>
             block.isSolid(nextLayer) &&
@@ -769,6 +827,9 @@ export class Game {
             this.#mapHeight * this.#tileSize + VOID_DEATH_MARGIN
         ) {
 
+            this.#pulseBlocks?.reset();
+            this.#laserCircuit?.reset();
+            this.#syncLightBlocks();
             this.#player.respawn();
             this.#stageTime = 0;
             this.#syncPlayerRendering();
@@ -793,6 +854,15 @@ export class Game {
         }
 
         const previousPosition = { x: this.#previousPlayerX, y: this.#previousPlayerY };
+        this.#pulseBlocks.update(this.#player, this.#activeLayer, deltaTime, previousPosition);
+        this.#laserCircuit.update(Object.fromEntries(['R', 'G', 'B'].map(layer => [layer, this.#pulseBlocks.paths(layer)])), deltaTime);
+        if (this.#syncLightBlocks()) {
+            if (this.#isPlayerEmbedded()) { this.#explodePlayer(); return; }
+            const supported = this.#collisionWorlds[this.#activeLayer].some(block =>
+                Math.min(this.#player.x + this.#player.w, block.x + block.w) - Math.max(this.#player.x, block.x) > 1e-8 &&
+                Math.abs(this.#player.y + this.#player.h - block.y) < 1e-8);
+            if (!supported) this.#player.setGrounded(false);
+        }
         if (this.#laserPaths[this.#activeLayer].some(path => path.segments.some(segment =>
             laserHitsPlayer(segment, this.#player, previousPosition, this.#tileSize)))) {
             this.#explodePlayer();
@@ -1042,6 +1112,7 @@ export class Game {
         }
 
         for (const block of this.#blocks) {
+            if (this.#opticalBodies.has(block)) continue;
             if (!this.#isVisible(
                 block.x,
                 block.y,
@@ -1101,16 +1172,31 @@ export class Game {
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = "source-over";
 
-        this.#drawFlashlight();
-        drawLaserPaths(ctx, this.#laserPaths[this.#activeLayer], this.#tileSize * this.#scale, this.#offsetX, this.#offsetY);
+        const litNeon = this.#neonLighting(this.#laserPaths[this.#activeLayer]);
+        for (const tile of this.#neonTiles) {
+            if (!this.#isVisible(tile.x, tile.y, this.#tileSize, this.#tileSize)) continue;
+            const active = tile[this.#activeLayer];
+            ctx.globalAlpha = active ? 1 : 0.3;
+            const draw = tile.type === 'lightBlock' ? drawLightBlock : drawNeonBlock;
+            draw(ctx, this.#offsetX + tile.x * this.#scale, this.#offsetY + tile.y * this.#scale,
+                this.#tileSize * this.#scale, tile.color,
+                active && litNeon.has(`${tile.x / this.#tileSize},${tile.y / this.#tileSize}`));
+        }
+        ctx.globalAlpha = 1;
         for (const tile of this.#opticalTiles) {
             if (!this.#isVisible(tile.x, tile.y, this.#tileSize, this.#tileSize)) continue;
             ctx.globalAlpha = tile[this.#activeLayer] ? 1 : 0.3;
             drawOpticalTile(ctx, this.#offsetX + tile.x * this.#scale,
                 this.#offsetY + tile.y * this.#scale, this.#tileSize * this.#scale,
-                tile.color, tile.type, tile.direction);
+                tile.color, tile.type, tile.direction,
+                ['not', 'and', 'or', 'xor', 'delay'].includes(tile.type) ? this.#laserCircuit.isEnabled(tile.x / this.#tileSize, tile.y / this.#tileSize, this.#activeLayer) :
+                (tile.type === 'pulse' || tile.type === 'lever') && this.#pulseBlocks.isEnabled(tile.x / this.#tileSize, tile.y / this.#tileSize),
+                tile.type === 'delay' ? this.#laserCircuit.delayProgress(tile.x / this.#tileSize, tile.y / this.#tileSize, this.#activeLayer) : null);
         }
         ctx.globalAlpha = 1;
+        // World objects share the lighting mask; laser beams remain emissive above it.
+        this.#drawFlashlight();
+        drawLaserPaths(ctx, this.#laserPaths[this.#activeLayer], this.#tileSize * this.#scale, this.#offsetX, this.#offsetY);
         this.#drawFallingStars(deltaTime);
 
         /*
@@ -1317,6 +1403,18 @@ export class Game {
                 140 * this.#scale,
                 0.2
             );
+        }
+
+        const litNeon = this.#neonLighting(this.#laserPaths[this.#activeLayer]);
+        for (const tile of this.#neonTiles) {
+            if (tile.type !== 'neon' || !tile[this.#activeLayer] ||
+                !litNeon.has(`${tile.x / this.#tileSize},${tile.y / this.#tileSize}`)) continue;
+            const centerX = tile.x + this.#tileSize / 2;
+            const centerY = tile.y + this.#tileSize / 2;
+            if (!this.#isVisible(centerX - NEON_LIGHT_RADIUS, centerY - NEON_LIGHT_RADIUS,
+                NEON_LIGHT_RADIUS * 2, NEON_LIGHT_RADIUS * 2)) continue;
+            drawLight(this.#offsetX + centerX * this.#scale,
+                this.#offsetY + centerY * this.#scale, NEON_LIGHT_RADIUS * this.#scale, 1);
         }
 
         if (

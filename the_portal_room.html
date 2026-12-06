@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>The Portal Room · LAYER:S</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="portal-room.css">
+  <link rel="stylesheet" href="transitions.css">
+  <script src="js/page-transitions.js"></script>
+  <script type="module" src="js/portal-room.js"></script>
+</head>
+<body>
+  <main id="portal-room">
+    <header class="room-header"><a href="index.html">← HOME</a></header>
+    <div class="room-heading"><p class="eyebrow">SIX FRAGMENTS. ONE THRESHOLD.</p><h1>THE PORTAL ROOM</h1><p>Complete each trial. Restore the hexagon.</p></div>
+    <div class="portal-device" aria-label="Six trials surrounding the central portal">
+      <svg id="portal-diagram" viewBox="0 0 800 600" aria-hidden="true">
+        <defs><radialGradient id="portal-glow"><stop stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+        <circle cx="400" cy="300" r="190" fill="url(#portal-glow)"/>
+        <g id="portal-rays"></g><g id="portal-fragments"></g>
+        <polygon class="hex-outline" points="400,190 495.263,245 495.263,355 400,410 304.737,355 304.737,245"/>
+      </svg>
+      <div id="trial-nodes"></div>
+      <button id="enter-portal" disabled><span id="portal-label">SEALED</span><small id="fragment-count">0 / 6</small></button>
+    </div>
+    <footer class="room-footer"><p id="room-status" role="status" aria-live="polite">Choose a trial to recover its fragment.</p><p id="save-status">Progress is saved on this browser.</p></footer>
+  </main>
+  <section id="trial-screen" hidden aria-label="Portal trial">
+    <canvas id="trial-canvas"></canvas>
+    <div class="trial-toolbar"><span id="trial-name"></span><button id="retry-trial">RETRY</button><button id="return-room">PORTAL ROOM</button></div>
+    <div id="mobile-controls" aria-label="Touch controls">
+      <div class="mobile-controls-left"><button class="mobile-control" data-control="left" aria-label="Move left">◀</button><button class="mobile-control" data-control="right" aria-label="Move right">▶</button></div>
+      <div class="mobile-controls-right"><button class="mobile-control" data-control="layer">LAYER</button><button class="mobile-control" data-control="jump">JUMP</button></div>
+    </div>
+  </section>
+</body>
+</html>

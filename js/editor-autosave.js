@@ -6,7 +6,7 @@ export function validateDraft(data) {
     if (!data || data.version !== 1) throw new Error('Invalid draft version');
     const { width, height, color, object } = data;
     if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width > 128 || height > 128) throw new Error('Invalid draft size');
-    for (const [rows, allowed] of [[color, '.WRGBYMC'], [object, '.#^O@$01234567abcdefghijklmnopFLM']]) {
+    for (const [rows, allowed] of [[color, '.WRGBYMC'], [object, '.#^O@$01234567abcdefghijklmnopFLMPNVAQDSETX']]) {
         if (!Array.isArray(rows) || rows.length !== height || rows.some(row => !Array.isArray(row) || row.length !== width || row.some(cell => typeof cell !== 'string' || cell.length !== 1 || !allowed.includes(cell)))) throw new Error('Invalid draft cells');
     }
     const direction = directionLayer(data.direction, width, height);

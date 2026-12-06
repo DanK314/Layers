@@ -18,7 +18,7 @@ a:hover, button:hover { color: #fff; background: #ffffff20; }
 :focus-visible { outline: 2px solid #8bdfff; outline-offset: 5px; }
 #error { position: fixed; inset: 35% 12% auto; text-align: center; line-height: 2; }
 
-#credits { position: fixed; inset: 7vh 0; overflow: hidden; pointer-events: none; background: #020309b8; opacity: 0; visibility: hidden; }
+#credits { position: fixed; inset: 0; overflow: hidden; pointer-events: none; background: #000; opacity: 0; visibility: hidden; }
 #credits.visible { opacity: 1; visibility: visible; }
 #credits-roll { position: absolute; top: 0; left: 0; width: 100%; padding: 0 24px; text-align: center; will-change: transform; }
 #credits-roll p { margin: 0 0 clamp(72px, 15vh, 140px); font-size: clamp(15px, 2.5vw, 24px); font-weight: 300; line-height: 1.6; letter-spacing: .04em; overflow-wrap: anywhere; }

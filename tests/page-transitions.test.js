@@ -14,6 +14,7 @@ function setup({ reducedMotion = false, withLogo = false, search = '', storage =
     const overlay = { style: {}, classList, setAttribute() {}, showPopover() {} };
     const animations = [];
     const elements = Object.fromEntries(['logo', 'menu', 'menu-helper'].map(id => [id, {
+        opacity: id === 'menu-helper' ? '0.3' : '1',
         decode: async () => {},
         getBoundingClientRect: () => ({ left: 100, top: 40, width: 420, height: 74 }),
         animate(frames, options) {
@@ -22,6 +23,7 @@ function setup({ reducedMotion = false, withLogo = false, search = '', storage =
         }
     }]));
     const window = {
+        getComputedStyle: element => ({ opacity: element.opacity }),
         matchMedia: () => ({ matches: reducedMotion }),
         setTimeout(fn, ms) { timers.push({ fn, ms }); },
         location: { href: 'https://layers.test/index.html', origin: 'https://layers.test', pathname: '/index.html', search, assign: href => assigned.push(href) },
@@ -107,6 +109,8 @@ test('each main-page load centers and enlarges the logo, including reloads in th
     assert.match(logo.frames[0].transform, /translate\(330px, 283px\) scale\(2\)/);
     assert.equal(logo.frames.at(-1).transform, 'translate(0, 0) scale(1)');
     assert.equal(s.animations.find(animation => animation.id === 'menu').options.delay, 700);
+    assert.equal(s.animations.find(animation => animation.id === 'menu').frames.at(-1).opacity, '1');
+    assert.equal(s.animations.find(animation => animation.id === 'menu-helper').frames.at(-1).opacity, '0.3');
     const returning = setup({ withLogo: true, storage });
     await returning.handlers.DOMContentLoaded();
     assert.equal(returning.animations.length, 3);

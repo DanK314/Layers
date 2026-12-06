@@ -1,4 +1,6 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+import { PLAYER_CUBE_SIZE, PLAYER_CUBE_HALF } from './js/cinematic-player.js';
+import { createEndingBlackHole } from './js/ending-blackhole.js';
 
 const canvas = document.getElementById("cutscene-canvas");
 const fade = document.getElementById("fade");
@@ -545,429 +547,12 @@ for (let i = 0; i < CUBE_COUNT; i++) {
 // Black Hole
 // ==================================================
 
-const blackHole =
-    new THREE.Group();
-
-blackHole.position.set(
-    0,
-    0,
-    -24
-);
-
-blackHole.scale.setScalar(
-    1.4
-);
-
+// Share the ending's spinning disk and folded light silhouette.
+const cinematicBlackHole = createEndingBlackHole(THREE);
+const blackHole = cinematicBlackHole.group;
+blackHole.position.set(0, 0, -24);
+blackHole.visible = false;
 scene.add(blackHole);
-
-
-// ==================================================
-// Event Horizon
-// ==================================================
-
-const horizonGeometry =
-    new THREE.SphereGeometry(
-        2.2,
-        96,
-        96
-    );
-
-const horizonMaterial =
-    new THREE.MeshBasicMaterial({
-        color: 0x000000
-    });
-
-const horizon =
-    new THREE.Mesh(
-        horizonGeometry,
-        horizonMaterial
-    );
-
-horizon.scale.setScalar(0.001);
-
-blackHole.add(horizon);
-
-
-// ==================================================
-// Gravitational Lens Shader
-// ==================================================
-
-const lensGeometry =
-    new THREE.PlaneGeometry(
-        8,
-        8
-    );
-
-const lensMaterial =
-    new THREE.ShaderMaterial({
-
-        transparent: true,
-
-        depthWrite: false,
-
-        blending:
-            THREE.AdditiveBlending,
-
-        uniforms: {
-
-            time: {
-                value: 0
-            },
-
-            strength: {
-                value: 0
-            }
-        },
-
-        vertexShader: `
-
-            varying vec2 vUv;
-
-            void main() {
-
-                vUv = uv;
-
-                gl_Position =
-                    projectionMatrix *
-                    modelViewMatrix *
-                    vec4(position, 1.0);
-            }
-        `,
-
-        fragmentShader: `
-
-            varying vec2 vUv;
-
-            uniform float time;
-            uniform float strength;
-
-            void main() {
-
-                vec2 uv =
-                    vUv - 0.5;
-
-                float radius =
-                    length(uv);
-
-                float angle =
-                    atan(uv.y, uv.x);
-
-                float beaming =
-                    0.72 +
-                    0.28 * (0.5 +
-                    0.5 * sin(angle + 0.9));
-
-                float warpedRadius =
-                    radius +
-                    sin(angle + time * 0.08) *
-                    0.006 * smoothstep(0.08, 0.5, radius);
-
-                float ring =
-                    exp(
-                        -pow(
-                            (warpedRadius - 0.29) * 52.0,
-                            2.0
-                        )
-                    );
-
-                float outer =
-                    exp(
-                        -pow(
-                            (warpedRadius - 0.36) * 14.0,
-                            2.0
-                        )
-                    );
-
-                float innerGlow =
-                    exp(
-                        -pow(
-                            (warpedRadius - 0.245) * 11.0,
-                            2.0
-                        )
-                    );
-
-                float pulse =
-                    0.85 +
-                    sin(time * 2.5) * 0.15;
-
-                vec3 innerColor =
-                    vec3(
-                        1.0,
-                        1.0,
-                        1.0
-                    );
-
-                vec3 outerColor =
-                    vec3(
-                        1.0,
-                        1.0,
-                        1.0
-                    );
-
-                vec3 color =
-                    mix(
-                        outerColor,
-                        innerColor,
-                        radius * 2.0
-                    );
-
-                float alpha =
-                    (
-                        ring * 1.65 +
-                        outer * 0.62 +
-                        innerGlow * 0.42
-                    )
-                    * strength
-                    * pulse
-                    * beaming
-                    * 1.35;
-
-                alpha *=
-                    smoothstep(
-                        0.5,
-                        0.08,
-                        radius
-                    );
-
-                gl_FragColor =
-                    vec4(
-                        color,
-                        alpha * smoothstep(
-                            0.5,
-                            0.06,
-                            radius
-                        )
-                    );
-            }
-        `
-    });
-
-const gravitationalLens =
-    new THREE.Mesh(
-        lensGeometry,
-        lensMaterial
-    );
-
-gravitationalLens.position.z =
-    -0.05;
-
-blackHole.add(
-    gravitationalLens
-);
-
-
-// ==================================================
-// Photon Ring
-// ==================================================
-
-const photonRingGeometry =
-    new THREE.TorusGeometry(
-        2.45,
-        0.13,
-        16,
-        160
-    );
-
-const photonRingMaterial =
-    new THREE.MeshBasicMaterial({
-        color: 0xffffff,
-        transparent: true,
-        opacity: 1,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        toneMapped: false
-    });
-
-const photonRing =
-    new THREE.Mesh(
-        photonRingGeometry,
-        photonRingMaterial
-    );
-
-photonRing.rotation.x =
-    0.3;
-
-photonRing.scale.setScalar(
-    0.001
-);
-
-blackHole.add(
-    photonRing
-);
-
-
-// ==================================================
-// Accretion Disk
-// ==================================================
-
-const diskGroup =
-    new THREE.Group();
-
-blackHole.add(
-    diskGroup
-);
-
-diskGroup.position.set(
-    0,
-    0,
-    0
-);
-
-const diskParticles = [];
-
-const diskRim =
-    new THREE.Mesh(
-        new THREE.TorusGeometry(
-            4.4,
-            0.48,
-            20,
-            160
-        ),
-        new THREE.MeshBasicMaterial({
-            color: 0x8f8f8f,
-            transparent: true,
-            opacity: 0.24,
-            depthWrite: false,
-            blending:
-                THREE.AdditiveBlending,
-            toneMapped: false
-        })
-    );
-
-diskRim.rotation.x =
-    0;
-
-diskRim.scale.y =
-    0.62;
-
-diskGroup.add(
-    diskRim
-);
-
-const diskParticleGeometry =
-    new THREE.PlaneGeometry(
-        0.48,
-        0.025
-    );
-
-for (let i = 0; i < 1800; i++) {
-
-    const angle =
-        Math.random() *
-        Math.PI * 2;
-
-    const radius =
-        2.35 +
-        Math.random() * 5.05;
-
-    const thickness =
-        0.018 +
-        Math.random() * 0.035;
-
-    const material =
-        new THREE.MeshBasicMaterial({
-            color: (() => {
-                const gray =
-                    0.28 + Math.random() * 0.72;
-
-                return new THREE.Color(
-                    gray,
-                    gray,
-                    gray
-                );
-            })(),
-            transparent: true,
-            opacity:
-                0.35 +
-                Math.random() * 0.5,
-            depthWrite: false,
-            blending:
-                THREE.AdditiveBlending
-        });
-
-    const particle =
-        new THREE.Mesh(
-            diskParticleGeometry,
-            material
-        );
-
-    particle.position.set(
-        Math.cos(angle) * radius,
-        Math.sin(angle) *
-        radius *
-        0.42,
-        (Math.random() - 0.5) * thickness
-    );
-
-    particle.scale.set(
-        1.5 + Math.random() * 4.5,
-        0.8 + Math.random() * 0.8,
-        1
-    );
-
-    particle.userData = {
-        angle,
-        radius,
-        speed:
-            1.5 +
-            9 / radius,
-        wave:
-            Math.random() * Math.PI * 2,
-        thickness,
-        brightness:
-            0.65 + Math.random() * 0.35
-    };
-
-    diskGroup.add(
-        particle
-    );
-
-    diskParticles.push(
-        particle
-    );
-}
-
-diskGroup.rotation.x =
-    0;
-
-diskGroup.rotation.z =
-    0.28;
-
-diskGroup.scale.setScalar(
-    0.001
-);
-
-
-// ==================================================
-// Black Hole Glow
-// ==================================================
-
-const glowGeometry =
-    new THREE.SphereGeometry(
-        2.8,
-        64,
-        64
-    );
-
-const glowMaterial =
-    new THREE.MeshBasicMaterial({
-        color: 0xffffff,
-        transparent: true,
-        opacity: 0,
-        side: THREE.BackSide,
-        blending:
-            THREE.AdditiveBlending
-    });
-
-const glow =
-    new THREE.Mesh(
-        glowGeometry,
-        glowMaterial
-    );
-
-glow.scale.setScalar(0.001);
-
-blackHole.add(glow);
 
 
 // ==================================================
@@ -979,7 +564,7 @@ const player =
 
 player.position.set(
     -10,
-    getPlanetSurfaceY(-10, 2) + 0.7,
+    getPlanetSurfaceY(-10, 2) + PLAYER_CUBE_HALF,
     2
 );
 
@@ -987,9 +572,9 @@ scene.add(player);
 
 const playerGeometry =
     new THREE.BoxGeometry(
-        0.75,
-        1.2,
-        0.75
+        PLAYER_CUBE_SIZE,
+        PLAYER_CUBE_SIZE,
+        PLAYER_CUBE_SIZE
     );
 
 const playerMaterial =
@@ -1723,97 +1308,6 @@ function updateStars(delta) {
 
 
 // ==================================================
-// Disk
-// ==================================================
-
-function updateDisk(delta) {
-
-    for (
-        const particle
-        of diskParticles
-    ) {
-
-        const data =
-            particle.userData;
-
-        data.angle +=
-            data.speed *
-            delta;
-
-        const angle =
-            data.angle;
-
-        const radius =
-            data.radius;
-
-        const flowWave =
-            Math.sin(
-                elapsed * 5 +
-                data.wave +
-                radius * 1.8
-            );
-
-        particle.position.x =
-            Math.cos(angle) *
-            radius;
-
-        particle.position.z =
-            flowWave * data.thickness * 2;
-
-        particle.position.y =
-            Math.sin(angle) *
-            radius *
-            (0.68 + flowWave * 0.035);
-
-        particle.rotation.z =
-            angle + Math.PI / 2 + 0.28;
-
-        const beaming =
-            0.72 +
-            Math.max(
-                0,
-                Math.sin(angle + 0.8)
-            ) * 0.28;
-
-        const innerHeat =
-            1.15 -
-            Math.min(radius / 8, 1) * 0.35;
-
-        particle.material.opacity =
-            Math.min(
-                0.95,
-                data.brightness *
-                beaming *
-                innerHeat *
-                (0.82 +
-                    Math.sin(
-                        elapsed * 3 +
-                        data.wave
-                    ) * 0.18)
-            );
-    }
-
-    diskGroup.rotation.z +=
-        delta * 0.18;
-
-    diskRim.rotation.z +=
-        delta * 0.18;
-}
-
-
-// ==================================================
-// Black Hole
-// ==================================================
-
-function updateBlackHole() {
-
-    lensMaterial.uniforms
-        .time.value =
-        elapsed;
-}
-
-
-// ==================================================
 // Shockwave
 // ==================================================
 
@@ -2143,9 +1637,6 @@ function update(delta) {
 
     stateTime += delta;
 
-    updateDisk(delta);
-
-    updateBlackHole();
 
     switch (state) {
 
@@ -2182,28 +1673,8 @@ function update(delta) {
                     4
                 );
 
-            horizon.scale.setScalar(
-                eased
-            );
-
-            glow.scale.setScalar(
-                eased
-            );
-
-            diskGroup.scale.setScalar(
-                eased
-            );
-
-            photonRing.scale.setScalar(
-                eased
-            );
-
-            glowMaterial.opacity =
-                eased * 0.1;
-
-            lensMaterial.uniforms
-                .strength.value =
-                eased;
+            blackHole.visible = eased > 0;
+            blackHole.scale.setScalar(Math.max(.001, eased));
 
             /*
              * 블랙홀 등장과 동시에
@@ -2252,9 +1723,7 @@ function update(delta) {
 
         case STATE.SUCKING:
 
-            lensMaterial.uniforms
-                .strength.value =
-                1;
+
 
             updateGravity(delta);
             updateStars(delta);
@@ -2277,30 +1746,7 @@ function update(delta) {
                     progress * Math.PI
                 ) * 0.35;
 
-            horizon.scale.set(
-                squeeze,
-                squeeze,
-                squeeze
-            );
-
-            diskGroup.scale.setScalar(
-                1 -
-                progress * 0.7
-            );
-
-            photonRing.scale.setScalar(
-                1 -
-                progress * 0.35
-            );
-
-            glowMaterial.opacity =
-                0.1 +
-                progress * 0.25;
-
-            lensMaterial.uniforms
-                .strength.value =
-                1 -
-                progress * 0.75;
+            blackHole.scale.setScalar(squeeze);
 
             updatePlayerGravity(delta);
             updateStars(delta);
@@ -2389,6 +1835,9 @@ function update(delta) {
     }
 
     updateCamera(delta);
+    const holeEnergy = state === STATE.COLLAPSE ? Math.min(1, stateTime / .8)
+        : state >= STATE.SUCKING ? .35 : 0;
+    cinematicBlackHole.update(elapsed, holeEnergy, camera);
 }
 
 

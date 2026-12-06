@@ -7,7 +7,7 @@ const MAX_WIDTH = 128;
 const MAX_HEIGHT = 128;
 
 const VALID_COLORS = new Set([".", "R", "G", "B", "Y", "M", "C", "W"]);
-const VALID_OBJECTS = new Set([".", "#", "^", "O", "@", "$", ..."01234567abcdefghijklmnopFLM"]);
+const VALID_OBJECTS = new Set([".", "#", "^", "O", "@", "$", ..."01234567abcdefghijklmnopFLMPNVAQDSETX"]);
 
 const JSON_HEADERS = {
     "Content-Type": "application/json; charset=utf-8",
