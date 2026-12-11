@@ -1,7 +1,7 @@
 // Route annotations used only for physics regression tests. Map tiles live in js/map.js.
 import { stage } from '../../js/map.js';
 
-export const expertStages = stage.slice(35);
+export const expertStages = stage.slice(35, 50);
 export const expertCourses = [
   {
     "name": "Prism ascent",

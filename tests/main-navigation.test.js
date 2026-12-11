@@ -8,7 +8,7 @@ test('HOME removes only startGame, keeps other URL data, and clears startup over
     const element = { classList: { remove(...names) { removed.push(...names); } } };
     const context = vm.createContext({ URL, homeButton: { addEventListener(type, fn) { home = fn; } },
         window: { pageTransitions: { swap: change => change() }, location: { href: 'https://game.example/index.html?startGame=1&other=ok#menu' }, history: { state: { x: 1 }, replaceState(state, title, url) { replaced = { state, url }; } } },
-        document: { documentElement: element }, backgroundMusic: { pause() {} }, gameScreen: element, titleScreen: element, updateMenu() {} });
+        document: { documentElement: element, getElementById: () => ({}) }, backgroundMusic: { pause() {} }, gameScreen: element, titleScreen: element, updateMenu() {} });
     const start = source.indexOf('function showTitleScreen(');
     const end = source.indexOf('retryButton.addEventListener(', start);
     vm.runInContext('let gameStarted = true, currentUserMap = null, game = { stop() {} };\n' + source.slice(start, end), context);

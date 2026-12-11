@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { expertCourses, expertStages, platformSpec } from './fixtures/campaign-routes.js';
 import { MapParser } from '../js/map.js';
 import { BoxCollider } from '../js/engine.js';
+import { Goal } from '../js/goal.js';
 
 const layers = ['R', 'G', 'B'];
 const overlap = (p, b) => p.x < b.x + b.w && p.x + p.w > b.x && p.y < b.y + b.h && p.y + p.h > b.y;
@@ -11,6 +12,10 @@ const overlap = (p, b) => p.x < b.x + b.w && p.x + p.w > b.x && p.y < b.y + b.h 
 // This is local feasibility, not a claim of a complete uninterrupted playthrough.
 function canJump(map, from, to, fromWidth, toWidth, initial, destination, transit = null, delay = 0, jumpVelocity = -820) {
     const [sx, sy] = from, [tx, ty] = to;
+    // An airborne goal is completed by touching its hitbox, not by landing below it.
+    const airborneGoal = map.map[ty][tx].type !== 'block' &&
+        map.objects.goal.find(goal => goal.x === tx && goal.y === ty - 1);
+    const goalHitbox = airborneGoal && new Goal(null, airborneGoal.x * 64, airborneGoal.y * 64).getCollisionData();
     const direction = Math.sign(tx - sx);
     const tiles = [];
     for (let y = Math.max(0, Math.min(sy, ty) - 4); y <= Math.min(map.height - 1, Math.max(sy, ty) + 2); y++) {
@@ -49,6 +54,7 @@ function canJump(map, from, to, fromWidth, toWidth, initial, destination, transi
                             if (falling && target) landed = true;
                         }
                         if (spikes.some(s => s[layer] && overlap(p, s))) break;
+                        if (goalHitbox && overlap(p, goalHitbox)) return true;
                         if (landed) return true;
                         if (p.y > Math.max(sy, ty) * 64 + 128) break;
                     }

@@ -8,7 +8,7 @@ const RGB = { '.': '', R: 'R', G: 'G', B: 'B', Y: 'RG', M: 'RB', C: 'GB', W: 'RG
 
 export function opticalTile(code, direction) {
     const tile = directionalTile(code, direction);
-    return tile?.type === 'laser' || tile?.type === 'mirror' || tile?.type === 'pulse' || ['not', 'and', 'or', 'xor', 'lever', 'delay', 'prism'].includes(tile?.type) ? tile : null;
+    return tile?.type === 'laser' || tile?.type === 'mirror' || tile?.type === 'pulse' || ['not', 'and', 'or', 'xor', 'lever', 'delay', 'prism', 'magnet'].includes(tile?.type) ? tile : null;
 }
 
 export function tileColor(tile) {
@@ -19,7 +19,7 @@ export function opticsMap(map) {
     return map.object.map((row, y) => row.map((code, x) => {
         const channels = RGB[map.color[y][x]] || '';
         return { R: channels.includes('R'), G: channels.includes('G'), B: channels.includes('B'),
-            ...(opticalTile(code, map.direction?.[y][x]) || { type: code === '#' ? 'block' : code === 'E' ? 'neon' : code === 'T' ? 'lightBlock' : undefined }) };
+            ...(opticalTile(code, map.direction?.[y][x]) || { type: code === 'K' ? 'diamagnetic' : code === '#' ? 'block' : code === 'Z' ? 'zeroGravityBox' : code === 'I' ? 'ironBox' : code === 'E' ? 'neon' : code === 'T' ? 'lightBlock' : undefined }) };
     }));
 }
 
@@ -39,6 +39,7 @@ function receivesInput(direction, x, y, point, ray) {
 }
 
 function gateInput(tile, x, y, point, ray) {
+    if (tile.type === 'magnet') return `magnet:${x},${y}`;
     const id = `${x},${y}`;
     if (tile.type === 'not' || tile.type === 'delay') return receivesInput(tile.direction, x, y, point, ray) ? id : null;
     if (tile.type !== 'and' && tile.type !== 'or' && tile.type !== 'xor') return null;
@@ -64,13 +65,45 @@ export function reflectedDirection(direction, mirror) {
 
 // Trace against real mirror surfaces, including off-center hits after shallow turns.
 // Grid traversal visits both neighboring cells at diagonal corners (no corner gaps).
-export function traceLasers(map, layer, emitter = null) {
+export function traceLasers(map, layer, emitter = null, blockers = null) {
     const height = map.length, width = map[0]?.length || 0;
+    const boxes = (blockers ?? map.flatMap((row, y) => row.flatMap((tile, x) =>
+        tile.type === 'zeroGravityBox' ? [{ ...tile, x, y, w: 1, h: 1 }] :
+        tile.type === 'ironBox' ? [{ ...tile, x: x + .05, y: y + .05, w: .9, h: .9 }] : [])))
+        .filter(box => box[layer]);
+    const byCell = new Map();
+    for (const box of boxes) {
+        for (let y = Math.max(0, Math.floor(box.y)); y <= Math.min(height - 1, Math.floor(box.y + box.h)); y++) {
+            for (let x = Math.max(0, Math.floor(box.x)); x <= Math.min(width - 1, Math.floor(box.x + box.w)); x++) {
+                const key = `${x},${y}`;
+                if (!byCell.has(key)) byCell.set(key, []);
+                byCell.get(key).push(box);
+            }
+        }
+    }
+    const boxHit = (origin, ray, exit, x, y) => {
+        let nearest = Infinity;
+        for (const box of byCell.get(`${x},${y}`) || []) {
+            let enter = 0, leave = exit;
+            for (const [axis, size] of [['x', 'w'], ['y', 'h']]) {
+                if (Math.abs(ray[axis]) < EPS) {
+                    if (origin[axis] < box[axis] - EPS || origin[axis] > box[axis] + box[size] + EPS) { leave = -1; break; }
+                } else {
+                    const a = (box[axis] - origin[axis]) / ray[axis];
+                    const b = (box[axis] + box[size] - origin[axis]) / ray[axis];
+                    enter = Math.max(enter, Math.min(a, b));
+                    leave = Math.min(leave, Math.max(a, b));
+                }
+            }
+            if (enter <= leave + EPS && leave >= -EPS) nearest = Math.min(nearest, Math.max(0, enter));
+        }
+        return nearest;
+    };
     const paths = [];
     const tileAt = (x, y) => map[y]?.[x];
     const blocks = (x, y) => {
         const tile = tileAt(x, y);
-        return tile?.[layer] && (tile.type === 'block' || tile.type === 'laser' || tile.type === 'pulse' || ['not', 'and', 'or', 'xor', 'lever', 'delay'].includes(tile.type));
+        return tile?.[layer] && (tile.type === 'diamagnetic' || tile.type === 'block' || tile.type === 'laser' || tile.type === 'pulse' || ['not', 'and', 'or', 'xor', 'lever', 'delay', 'magnet'].includes(tile.type));
     };
     const sources = emitter ? [emitter] : map.flatMap((row, y) =>
         row.flatMap((tile, x) => tile.type === 'laser' && tile[layer] ? [{ x, y }] : []));
@@ -82,9 +115,18 @@ export function traceLasers(map, layer, emitter = null) {
         const start = { x: sx + 0.5 + ray.x * edge, y: sy + 0.5 + ray.y * edge };
         const segments = [];
         const inputs = [];
+        const cornerBlocked = (x, y, ray) => {
+            let blocked = false;
+            for (const [nx, ny] of [[x + Math.sign(ray.x), y], [x, y + Math.sign(ray.y)]]) {
+                if (!blocks(nx, ny)) continue;
+                blocked = true;
+                if (tileAt(nx, ny).type === 'magnet') inputs.push(`magnet:${nx},${ny}`);
+            }
+            return blocked;
+        };
         const seen = new Set();
         // A diagonal emitter also cannot shoot through two touching block corners.
-        if (ray.x && ray.y && (blocks(sx + Math.sign(ray.x), sy) || blocks(sx, sy + Math.sign(ray.y)))) {
+        if (ray.x && ray.y && cornerBlocked(sx, sy, ray)) {
             paths.push(inputs.length ? { color: tileColor(source), segments, inputs } : { color: tileColor(source), segments });
             continue;
         }
@@ -123,17 +165,23 @@ export function traceLasers(map, layer, emitter = null) {
                 const tx = ray.x > EPS ? (x + 1 - origin.x) / ray.x : ray.x < -EPS ? (x - origin.x) / ray.x : Infinity;
                 const ty = ray.y > EPS ? (y + 1 - origin.y) / ray.y : ray.y < -EPS ? (y - origin.y) / ray.y : Infinity;
                 const exit = Math.min(tx, ty);
+                const obstacleDistance = boxHit(origin, ray, exit, x, y);
+                // Stop at the actual moving 0.9-tile body, before mirrors or gates.
+                if (obstacleDistance <= EPS) {
+                    add({ x: origin.x + ray.x * obstacleDistance, y: origin.y + ray.y * obstacleDistance });
+                    break;
+                }
                 const tile = tileAt(x, y);
                 if (tile?.type === 'prism' && tile[layer] && ignorePrism !== `${x},${y}`) {
                     const outputs = prismOutputs(tile, x, y, origin, ray, direction);
                     // The fourth, closed face absorbs light at the tile boundary.
                     if (!outputs.length) { add(origin); break; }
                     const distance = (x + 0.5 - origin.x) * ray.x + (y + 0.5 - origin.y) * ray.y;
-                    if (distance > EPS && distance <= exit + EPS) {
+                    if (distance > EPS && distance <= exit + EPS && distance < obstacleDistance - EPS) {
                         const hit = { x: origin.x + ray.x * distance, y: origin.y + ray.y * distance };
                         add(hit);
                         if (Math.abs(distance - tx) < EPS && Math.abs(distance - ty) < EPS &&
-                            (blocks(x + Math.sign(ray.x), y) || blocks(x, y + Math.sign(ray.y)))) break;
+                            cornerBlocked(x, y, ray)) break;
                         for (const outgoing of outputs) {
                             const vectorOut = vector(outgoing);
                             branches.push({ origin: hit, direction: outgoing,
@@ -150,11 +198,11 @@ export function traceLasers(map, layer, emitter = null) {
                     if (Math.abs(denominator) > EPS) {
                         const cx = x + 0.5 - origin.x, cy = y + 0.5 - origin.y;
                         const distance = (cx * my - cy * mx) / denominator;
-                        if (distance > EPS && distance <= exit + EPS) {
+                        if (distance > EPS && distance <= exit + EPS && distance < obstacleDistance - EPS) {
                             const hit = { x: origin.x + ray.x * distance, y: origin.y + ray.y * distance };
                             add(hit);
                             if (Math.abs(distance - tx) < EPS && Math.abs(distance - ty) < EPS &&
-                                (blocks(x + Math.sign(ray.x), y) || blocks(x, y + Math.sign(ray.y)))) break;
+                                cornerBlocked(x, y, ray)) break;
                             origin = hit;
                             direction = reflectedDirection(direction, tile.direction);
                             ray = vector(direction);
@@ -165,10 +213,14 @@ export function traceLasers(map, layer, emitter = null) {
                         }
                     }
                 }
+                if (obstacleDistance <= exit + EPS) {
+                    add({ x: origin.x + ray.x * obstacleDistance, y: origin.y + ray.y * obstacleDistance });
+                    break;
+                }
                 const point = { x: origin.x + ray.x * exit, y: origin.y + ray.y * exit };
                 add(point);
                 const crossX = Math.abs(tx - exit) < EPS, crossY = Math.abs(ty - exit) < EPS;
-                if (crossX && crossY && (blocks(x + Math.sign(ray.x), y) || blocks(x, y + Math.sign(ray.y)))) break;
+                if (crossX && crossY && cornerBlocked(x, y, ray)) break;
                 origin = point;
                 if (crossX) x += Math.sign(ray.x);
                 if (crossY) y += Math.sign(ray.y);
@@ -404,14 +456,22 @@ export class LaserCircuit {
     constructor(map, activeLayer = null) {
         // A running game has one active world; delay memory survives changing that world.
         this.activeLayer = activeLayer;
+        this.map = map;
+        this.blockers = null;
         this.paths = { R: [], G: [], B: [] };
-        this.layers = Object.fromEntries(CHANNELS.map(layer => {
+        this.layers = this.traceLayers();
+        this.reset();
+    }
+
+    traceLayers() {
+        const map = this.map;
+        return Object.fromEntries(CHANNELS.map(layer => {
             const gates = new Map();
             for (let y = 0; y < map.length; y++) for (let x = 0; x < map[y].length; x++) {
                 const tile = map[y][x];
                 if (!['not', 'and', 'or', 'xor', 'delay'].includes(tile.type) || !tile[layer]) continue;
                 const id = `${x},${y}`;
-                gates.set(id, { id, type: tile.type, paths: traceLasers(map, layer, { x, y }),
+                gates.set(id, { id, type: tile.type, paths: traceLasers(map, layer, { x, y }, this.blockers),
                     ports: tile.type === 'not' || tile.type === 'delay' ? [id] : [`${id}:A`, `${id}:B`], incoming: [] });
             }
             for (const gate of gates.values()) {
@@ -420,13 +480,22 @@ export class LaserCircuit {
                     if (gates.has(target)) gates.get(target).incoming.push({ source: gate.id, port });
                 }
             }
-            return [layer, { gates, base: traceLasers(map, layer) }];
+            return [layer, { gates, base: traceLasers(map, layer, null, this.blockers) }];
         }));
-        this.reset();
+    }
+
+    setBlockers(blockers) {
+        const signature = JSON.stringify(blockers);
+        if (signature === this.blockerSignature) return;
+        this.blockerSignature = signature;
+        this.blockers = blockers;
+        this.layers = this.traceLayers();
+        this.previousPulses = {};
     }
 
     reset() {
         this.states = { R: new Map(), G: new Map(), B: new Map() };
+        this.sharedStates = new Map();
         this.previousPulses = {};
         this.feedback = {};
         this.time = 0;
@@ -446,9 +515,10 @@ export class LaserCircuit {
         this.solve();
     }
 
-    setActiveLayer(layer) {
+    setActiveLayer(layer, sources = this.currentSources) {
         if (!CHANNELS.includes(layer) || layer === this.activeLayer) return;
         this.activeLayer = layer;
+        this.currentSources = sources;
         this.solve(this.currentSources, true);
     }
 
@@ -474,6 +544,9 @@ export class LaserCircuit {
 
     solve(pulses = {}, force = false) {
         for (const layer of CHANNELS) {
+            // A game advances one physical circuit in the active world. Gates
+            // retain their memory when their color also exists in another layer.
+            if (this.activeLayer !== null && layer !== this.activeLayer) continue;
             const extra = pulses[layer] || NO_PULSES;
             if (!force && this.previousPulses[layer] === extra && !this.feedback[layer]) continue;
             this.previousPulses[layer] = extra;
@@ -516,10 +589,16 @@ export class LaserCircuit {
                 }
             }
             this.feedback[layer] = next.size !== gates.size;
-            // Feedback advances one bounded logic tick, using a consistent snapshot.
-            const previous = new Map([...gates.values()].map(gate => [gate.id, this.states[layer].get(gate.id) ?? gate.type === 'not']));
+            const memory = this.activeLayer === null ? this.states[layer] : this.sharedStates;
+            const previous = new Map([...gates.values()].map(gate => [gate.id, memory.get(gate.id) ?? gate.type === 'not']));
             for (const [id, value] of next) previous.set(id, value);
-            for (const gate of gates.values()) if (!next.has(gate.id)) next.set(gate.id, evaluate(gate, previous));
+            // Feedback uses each freshly computed output immediately, rather
+            // than switching every gate from the same stale snapshot.
+            for (const gate of gates.values()) if (!next.has(gate.id)) {
+                const value = evaluate(gate, previous);
+                next.set(gate.id, value);
+                previous.set(gate.id, value);
+            }
             for (const gate of gates.values()) {
                 if (gate.type !== 'delay') continue;
                 if (this.activeLayer !== null && layer !== this.activeLayer) continue;
@@ -531,6 +610,7 @@ export class LaserCircuit {
                 }
             }
             this.states[layer] = next;
+            if (this.activeLayer !== null) for (const [id, value] of next) this.sharedStates.set(id, value);
             this.paths[layer] = [...external, ...[...gates.values()].filter(gate => next.get(gate.id)).flatMap(gate => gate.paths)];
         }
         // A colored delay that disappears also loses its input, while its timer keeps running.

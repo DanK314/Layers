@@ -11,6 +11,10 @@ import {
 import { parseUserMapData } from "./user-map.js";
 import { loadMap } from "./map-api.js";
 import { createMapBrowser } from "./map-browser.js";
+import { setupTitleSecret } from './title-secret.js';
+import { setupTitleSettings } from './title-settings.js';
+import { audioSettings } from './audio-settings.js';
+import { createStageZero, STAGE_ZERO_FRAGMENT } from './stage-zero.js';
 
 
 const titleScreen =
@@ -52,6 +56,9 @@ const loadUserMapButton =
 const menuItems = [
     ...document.querySelectorAll(".menu-item")
 ];
+
+const titleSecret = setupTitleSecret();
+const openSettings = setupTitleSettings(titleSecret.progress);
 
 const openKeyBindings = setupKeyBindingDialog(document.getElementById('keybinding-dialog'));
 
@@ -109,6 +116,7 @@ let game = null;
 const backgroundMusic = new Audio("./bgm/Layers.wav");
 const bgVolume = 0.0;
 backgroundMusic.loop = true;
+audioSettings.subscribe(volume => { backgroundMusic.volume = bgVolume * volume; });
 
 
 function playBackgroundMusic() {
@@ -131,7 +139,7 @@ function playBackgroundMusic() {
                 1
             );
 
-            backgroundMusic.volume = Math.max(0, progress * bgVolume);
+            backgroundMusic.volume = Math.max(0, progress * bgVolume * audioSettings.volume);
 
             if (progress < 1) {
                 requestAnimationFrame(fadeIn);
@@ -244,11 +252,20 @@ function selectMenu() {
             break;
 
         case "color-textures":
-            setColorTexturesEnabled(!areColorTexturesEnabled());
-            updateTextureMenuItem();
+            toggleTextures();
+            break;
+
+        case "settings":
+            openSettings();
             break;
 
     }
+}
+
+function toggleTextures() {
+    setColorTexturesEnabled(!areColorTexturesEnabled());
+    updateTextureMenuItem();
+    titleSecret.toggle();
 }
 
 function updateTextureMenuItem() {
@@ -362,7 +379,7 @@ function launchGame(customStage, startFromSky, stageIndex, recordKey) {
         startFromSky,
         false,
         { recordKey, stageIndex: progress.isUnlocked(stageIndex) ? stageIndex : 0,
-          onStageCleared: onCampaignStageCleared }
+          onStageCleared: onCampaignStageCleared, onSecretStage: enterStageZero }
     );
 
     game.run();
@@ -377,6 +394,49 @@ function launchGame(customStage, startFromSky, stageIndex, recordKey) {
 
 closeTutorialButton.addEventListener("click", () => void window.pageTransitions.closeDialog(tutorialDialog));
 
+let stageZeroActive = false;
+let stageZeroChanging = false;
+
+function enterStageZero() {
+    if (!gameStarted || stageZeroActive || stageZeroChanging) return;
+    stageZeroChanging = true;
+    void window.pageTransitions.swap(() => {
+        game.stop();
+        stageZeroActive = true;
+        gameScreen.classList.remove('stage-ended');
+        const label = document.getElementById('secret-stage-label');
+        label.textContent = 'STAGE 0';
+        label.hidden = false;
+        game = new Game(canvas, createStageZero(), cleared => {
+            if (cleared) void finishStageZero();
+        }, false, false, { goalFragment: '#55ff88', onFragmentCollected: () => {
+            titleSecret.progress.collect(STAGE_ZERO_FRAGMENT);
+            titleSecret.refresh();
+            label.textContent = 'FRAGMENT FOUND · RETURN TO THE ENTRANCE';
+        } });
+        game.run();
+    }).finally(() => { stageZeroChanging = false; });
+}
+
+async function finishStageZero() {
+    if (!stageZeroActive || stageZeroChanging) return;
+    stageZeroChanging = true;
+    const completed = game;
+    completed.freezeRace();
+    gameScreen.classList.add('stage-ended');
+    if (game !== completed || !gameStarted) { stageZeroChanging = false; return; }
+    await window.pageTransitions.swap(() => {
+        completed.stop();
+        stageZeroActive = false;
+        document.getElementById('secret-stage-label').hidden = true;
+        gameScreen.classList.remove('stage-ended');
+        game = new Game(canvas, null, ended => gameScreen.classList.toggle('stage-ended', ended), false, false,
+            { stageIndex: 0, onStageCleared: onCampaignStageCleared, onSecretStage: enterStageZero });
+        game.run();
+    });
+    stageZeroChanging = false;
+}
+
 function showTitleScreen() {
     const homeUrl = new URL(window.location.href);
     homeUrl.searchParams.delete('startGame');
@@ -388,6 +448,8 @@ function showTitleScreen() {
     game = null;
     gameStarted = false;
     currentUserMap = null;
+    stageZeroActive = false;
+    document.getElementById('secret-stage-label').hidden = true;
     gameScreen.classList.remove("active");
     gameScreen.classList.remove("stage-ended");
     titleScreen.classList.remove("hidden");
@@ -538,7 +600,7 @@ window.addEventListener(
     (event) => {
 
         // 게임/맵메이커 선택 후에는 메뉴 입력 무시
-        if (gameStarted || document.querySelector("dialog[open]") || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+        if (gameStarted || document.querySelector("dialog[open]") || event.defaultPrevented || event.target.closest?.('button') || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
 
 
         switch (event.code) {

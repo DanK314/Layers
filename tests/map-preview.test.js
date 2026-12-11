@@ -1,3 +1,4 @@
+import { magnetPowered } from '../js/magnet.js';
 import { drawNeonBlock, drawLightBlock, neonLightCells } from '../js/neon.js';
 import { directionalTile } from '../js/map-direction.js';
 import { opticalTile, drawOpticalTile, opticsMap, LaserCircuit, drawLaserPaths } from '../js/laser.js';
@@ -7,6 +8,10 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { airflowDirection, drawAirflow } from '../js/airflow.js';
 import { parseUserMapData } from '../js/user-map.js';
+
+globalThis.localStorage = { getItem: () => 'false' };
+globalThis.document = { documentElement: { dataset: {} } };
+const { drawEditorMapCell } = await import('../js/editor-map-renderer.js');
 
 const source = readFileSync(new URL('../js/map-preview.js', import.meta.url), 'utf8')
     .replace(/^import .*;\r?\n/gm, '').replace(/export function/g, 'function');
@@ -31,7 +36,7 @@ function setup(load = async () => response, getBestTime = () => null) {
     parts.get('canvas').getContext = () => ctx;
     const layers = ['ALL', 'R', 'G', 'B'].map(layer => ({ ...element(), dataset: { previewLayer: layer } }));
     const root = { hidden: true, querySelector: selector => parts.get(selector.slice(14, -1)), querySelectorAll: () => layers };
-    const context = vm.createContext({ drawNeonBlock, drawLightBlock, neonLightCells, AbortController, setTimeout, clearTimeout, directionalTile, opticalTile, drawOpticalTile, opticsMap, LaserCircuit, drawLaserPaths, airflowDirection, drawAirflow, parseUserMapData, loadMap: load });
+    const context = vm.createContext({ magnetPowered, drawEditorMapCell, drawNeonBlock, drawLightBlock, neonLightCells, AbortController, setTimeout, clearTimeout, directionalTile, opticalTile, drawOpticalTile, opticsMap, LaserCircuit, drawLaserPaths, airflowDirection, drawAirflow, parseUserMapData, loadMap: load });
     vm.runInContext(source + '\nglobalThis.create = createMapPreview;', context);
     const events = [];
     const preview = context.create(root, { getBestTime, onSelect: async id => events.push(['play', id]), onOpen: () => events.push(['open']), onClose: () => events.push(['close']) });
@@ -44,18 +49,29 @@ test('preview loads the selected map, marks start/goal, switches layer, and play
     assert.equal(c.parts.get('title').textContent, 'Preview map');
     assert.equal(c.parts.get('meta').textContent, '#12 · 4 × 2 tiles · BEST 12.34 s');
     assert.equal(c.parts.get('play').disabled, false);
-    assert.ok(c.draws.some(d => d.method === 'fillText' && d.args[0] === 'S'));
-    assert.ok(c.draws.some(d => d.method === 'fillText' && d.args[0] === 'G'));
+    assert.ok(c.draws.some(d => d.method === 'arc' && d.args[2] === 24), 'start uses the editor circle');
+    assert.ok(c.draws.some(d => d.method === 'strokeRect' && d.args[2] === 48), 'goal uses the editor outlined square');
+    assert.ok(c.draws.some(d => d.method === 'fillRect' && d.color === '#FF0000' && d.args[2] === 67.2), 'blocks use the editor color and 84% inset size');
     assert.equal(c.events.filter(e => e[0] === 'play').length, 0);
     c.draws.length = 0;
     c.layers[2].events.click();
-    assert.ok(c.draws.some(d => d.color === '#ff4545' && d.alpha === 0.18));
+    assert.ok(c.draws.some(d => d.color === '#FF0000' && d.alpha === 0.18));
     assert.equal(c.layers[2].attributes['aria-pressed'], 'true');
     await c.parts.get('play').events.click();
     assert.deepEqual(c.events.at(-1), ['play', '12']);
     c.parts.get('back').events.click();
     assert.equal(c.root.hidden, true);
     assert.deepEqual(c.events.at(-1), ['close']);
+});
+
+test('preview draws editor grids even on empty cells and renders iron boxes', async () => {
+    const c = setup(async () => ({ title: 'Objects', mapData: {
+        width: 4, height: 1, color: [['W', 'C', '.', 'W']], object: [['@', 'I', '.', '$']]
+    } }));
+    await c.preview.open({ id: '2', title: 'Objects' });
+    assert.equal(c.parts.get('play').disabled, false);
+    assert.equal(c.draws.filter(d => d.method === 'strokeRect' && d.args[2] === 79).length, 4);
+    assert.ok(c.draws.some(d => d.method === 'fillRect' && d.color === '#161a20' && d.args[2] === 72));
 });
 test('cached preview avoids repeated fetches; refresh can clear the cache', async () => {
     let count = 0;
@@ -66,6 +82,19 @@ test('cached preview avoids repeated fetches; refresh can clear the cache', asyn
     c.preview.clearCache();
     await c.preview.open({ id: '1', title: 'Map' });
     assert.equal(count, 2);
+});
+
+test('magnet preview renders direction and powered appearance from laser reception', async () => {
+    const c = setup(async () => ({ title: 'Magnet', mapData: {
+        width: 4, height: 1, color: [['W', 'R', 'R', 'W']], object: [['@', 'L', 'H', '$']],
+        direction: [['.', '2', '0', '.']]
+    } }));
+    await c.preview.open({ id: '3', title: 'Magnet' });
+    assert.equal(c.parts.get('play').disabled, false);
+    assert.ok(c.draws.some(d => d.method === 'rotate' && d.args[0] === -Math.PI / 2));
+    assert.ok(c.draws.some(d => d.method === 'fillRect' && d.color === '#101418'));
+    c.layers[2].events.click();
+    assert.equal(c.parts.get('canvas').hidden, false);
 });
 
 test('returning from a cleared map uses its loaded data and displays the new best time', async () => {

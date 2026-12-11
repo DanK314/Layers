@@ -77,6 +77,7 @@ test('trial completion restores fragments, departure does not, and the completed
     get('trial-screen').hidden = true;
     const instances = [];
     const navigations = [];
+    const handlers = {};
     class FakeGame {
         constructor(canvas, map, ended) { this.ended = ended; instances.push(this); }
         run() {} freezeRace() {} stop() { this.stopped = true; } retry() {}
@@ -87,7 +88,8 @@ test('trial completion restores fragments, departure does not, and the completed
         Game: FakeGame, keyBindings: { get: () => ({}) }, keyLabel: () => '',
         createPortalProgress: () => progress, portalLevels, parsePortalLevel,
         document: { getElementById: get, createElement: element, createElementNS: element, querySelectorAll: () => [] },
-        window: { pageTransitions: { swap: async change => change(), navigate: href => navigations.push(href) }, addEventListener() {} }
+        window: { pageTransitions: { swap: async change => change(), navigate: href => navigations.push(href) },
+            addEventListener(type, handler) { handlers[type] = handler; } }
     });
     const settle = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
     const nodes = get('trial-nodes').children;
@@ -96,6 +98,17 @@ test('trial completion restores fragments, departure does not, and the completed
     assert.equal(progress.count, 0);
     assert.equal(instances.at(-1).stopped, true);
     assert.equal(get('portal-room').hidden, false);
+    nodes[0].handlers.click(); await settle();
+    const interrupted = instances.at(-1);
+    handlers.pagehide();
+    assert.equal(interrupted.stopped, true);
+    handlers.pageshow({ persisted: false }); await settle();
+    assert.equal(instances.at(-1), interrupted);
+    handlers.pageshow({ persisted: true }); await settle();
+    assert.notEqual(instances.at(-1), interrupted);
+    assert.equal(get('trial-name').textContent, '100-1');
+    assert.equal(get('trial-screen').hidden, false);
+    get('return-room').handlers.click(); await settle();
     get('enter-portal').handlers.click(); await settle();
     assert.deepEqual(navigations, []);
     for (let i = 0; i < 6; i++) {
@@ -113,4 +126,12 @@ test('trial completion restores fragments, departure does not, and the completed
     assert.deepEqual(navigations, ['./ending.html']);
     get('enter-portal').handlers.click(); await settle();
     assert.equal(navigations.length, 1);
+    handlers.pagehide();
+    handlers.pageshow({ persisted: true }); await settle();
+    assert.equal(get('enter-portal').disabled, false);
+    nodes[0].handlers.click(); await settle();
+    assert.equal(get('trial-screen').hidden, false);
+    get('return-room').handlers.click(); await settle();
+    get('enter-portal').handlers.click(); await settle();
+    assert.deepEqual(navigations, ['./ending.html', './ending.html']);
 });

@@ -1,4 +1,5 @@
 import { keyBindings } from "./keybindings.js";
+import { audioSettings } from './audio-settings.js';
 
 import { GameObject } from "./object.js";
 import { drawColorTexture } from "./texture.js";
@@ -135,7 +136,7 @@ export class Player extends GameObject {
         this.#coyoteRemaining = 0;
         this.#onJump?.();
 
-        this.#jumpSound.volume = jumpSoundVolume;
+        this.#jumpSound.volume = jumpSoundVolume * audioSettings.volume;
         this.#jumpSound.currentTime = 0;
         this.#jumpSound.play().catch(() => {});
     }

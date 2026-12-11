@@ -1,13 +1,14 @@
 
 import { directionLayer } from "../js/map-direction.js";
+import { MAP_COLOR_CODES, MAP_OBJECT_CODES } from '../js/map-symbols.js';
 
 const COOLDOWN_SECONDS = 600;
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_WIDTH = 128;
 const MAX_HEIGHT = 128;
 
-const VALID_COLORS = new Set([".", "R", "G", "B", "Y", "M", "C", "W"]);
-const VALID_OBJECTS = new Set([".", "#", "^", "O", "@", "$", ..."01234567abcdefghijklmnopFLMPNVAQDSETX"]);
+const VALID_COLORS = new Set(MAP_COLOR_CODES);
+const VALID_OBJECTS = new Set(MAP_OBJECT_CODES);
 
 const JSON_HEADERS = {
     "Content-Type": "application/json; charset=utf-8",

@@ -115,4 +115,16 @@ document.querySelectorAll('[data-control]').forEach(button => {
     button.addEventListener('lostpointercapture', release);
 });
 window.addEventListener('pagehide', () => game?.stop());
+window.addEventListener('pageshow', event => {
+    if (!event.persisted) return;
+    // Back/forward cache restores navigation locks and disposed game controls too.
+    // Recreate an interrupted trial so its keyboard handlers are attached again.
+    const id = activeLevel;
+    game = null;
+    activeLevel = null;
+    returning = false;
+    changing = false;
+    render();
+    if (id !== null) void startTrial(id);
+});
 render();

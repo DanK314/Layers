@@ -11,10 +11,15 @@
 4. Deploy를 누릅니다.
 5. 게임 화면을 강력 새로고침(Ctrl+Shift+R)하고 USER MAP을 엽니다.
 
-`server/map-worker.js`는 원본 소스이며 `../js/map-direction.js`를 import합니다.
+`server/map-worker.js`는 원본 소스이며 `../js/map-direction.js`와 `../js/map-symbols.js`를 import합니다.
 원본 파일만 대시보드에 붙여넣으면 의존 파일이 없어 import 오류가 발생합니다.
 `server/layers-map-worker.js`는 해당 의존 코드를 포함한 단일 파일이므로 추가 파일 없이 붙여넣을 수 있습니다.
 소스를 수정한 뒤에는 빌드 명령을 다시 실행하세요. 생성 파일은 직접 수정하지 않습니다.
+
+새 블록/오브젝트를 추가하면 `js/map-symbols.js`의 허용 코드 목록에도 추가한 뒤
+다시 빌드하고 맵 서버에 배포해야 합니다. 철 상자(`I`)를 포함한 현재 에디터의
+모든 종류가 서버 검증을 통과하는지는 `tests/map-server-symbols.test.js`에서 확인합니다.
+로컬 파일 변경만으로 이미 배포된 Cloudflare 서버가 업데이트되지는 않습니다.
 
 기존 DB 바인딩, IP_HASH_SECRET, ALLOWED_ORIGIN 설정은 유지하세요.
 이 파일은 기존 맵 업로드 및 조회 코드에 GET /api/maps 목록 조회만 추가한 전체 Worker입니다.

@@ -9,7 +9,7 @@
 
     <title>L A Y E R : S — Map Editor</title>
 
-    <link rel="stylesheet" href="./editor.css?v=20261120-mobile">
+    <link rel="stylesheet" href="./editor.css?v=20261208-zero-g">
     <link rel="stylesheet" href="./transitions.css">
     <script src="./js/page-transitions.js"></script>
 
@@ -58,6 +58,8 @@
                         <button id="object-tab-forces" type="button" role="tab" data-object-tab="forces" aria-controls="object-panel-forces" aria-selected="false" tabindex="-1" title="Black hole and airflow"><span>3</span> FORCES</button>
                         <button id="object-tab-optics" type="button" role="tab" data-object-tab="optics" aria-controls="object-panel-optics" aria-selected="false" tabindex="-1" title="Lasers, mirrors, levers, delays and prisms"><span>4</span> OPTICS</button>
                         <button id="object-tab-logic" type="button" role="tab" data-object-tab="logic" aria-controls="object-panel-logic" aria-selected="false" tabindex="-1" title="NOT, OR, AND and XOR gates"><span>5</span> LOGIC</button>
+                        <button id="object-tab-object" type="button" role="tab" data-object-tab="object" aria-controls="object-panel-object" aria-selected="false" tabindex="-1" title="Physical objects"><span>6</span> OBJECT</button>
+                        <button id="object-tab-magnetic" type="button" role="tab" data-object-tab="magnetic" aria-controls="object-panel-magnetic" aria-selected="false" tabindex="-1" title="Magnets and magnetic shields"><span>7</span> MAGNETIC</button>
                     </div>
                     <div id="object-panel-terrain" class="object-tool-strip" role="tabpanel" aria-labelledby="object-tab-terrain" data-object-panel="terrain">
                         <button class="object-button" data-object="#" type="button"><span class="object-symbol">#</span><span class="object-name">BLOCK</span></button>
@@ -86,6 +88,14 @@
                         <button class="object-button" data-object="Q" type="button" title="OR gate: either side input enables the output"><span class="object-symbol">≥1</span><span class="object-name">OR GATE</span></button>
                         <button class="object-button" data-object="A" type="button" title="AND gate: both side inputs must be lit"><span class="object-symbol">&amp;</span><span class="object-name">AND GATE</span></button>
                         <button class="object-button" data-object="X" type="button" title="XOR gate: exactly one side input enables the output"><span class="object-symbol">⊕</span><span class="object-name">XOR GATE</span></button>
+                    </div>
+                    <div id="object-panel-object" class="object-tool-strip" role="tabpanel" aria-labelledby="object-tab-object" data-object-panel="object" hidden>
+                        <button class="object-button" data-object="Z" type="button" title="Zero-gravity box: 1 × 1 tile. Only magnets move it, slower than iron boxes. Cannot be pushed or lifted."><span class="object-symbol">▣</span><span class="object-name">ZERO-G BOX</span></button>
+                        <button class="object-button" data-object="I" type="button" title="Iron box: physics pause in inactive layers. Overlapping active boxes break by color count; ties break both."><span class="object-symbol">⊠</span><span class="object-name">IRON BOX</span></button>
+                    </div>
+                    <div id="object-panel-magnetic" class="object-tool-strip" role="tabpanel" aria-labelledby="object-tab-magnetic" data-object-panel="magnetic" hidden>
+                        <button class="object-button" data-object="H" type="button" title="Directional magnet: laser ON attracts iron boxes, OFF repels; one-tile-wide forward line with unlimited range; solid in active layers"><span class="object-symbol">⊂</span><span class="object-name">MAGNET</span></button>
+                        <button class="object-button" data-object="K" type="button" title="Solid diamagnetic shield: stops magnetic force beyond this block in active layers"><span class="object-symbol">⊣</span><span class="object-name">DIAMAGNETIC</span></button>
                     </div>
                     <button class="object-button eraser-button selected" data-object="." data-key="Backspace" type="button" title="Select eraser (Backspace)"><span class="object-symbol">⌫</span><span class="object-name">ERASER</span><kbd>Backspace</kbd></button>
                     <div id="airflow-direction-picker" hidden>
@@ -315,7 +325,7 @@
     </section>
 
 
-    <script type="module" src="./js/editor.js?v=20261120-mobile"></script>
+    <script type="module" src="./js/editor.js?v=20261208-zero-g"></script>
 
 </body>
 

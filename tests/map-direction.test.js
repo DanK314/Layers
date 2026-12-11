@@ -18,7 +18,7 @@ const parse = map => MapParser.parse({ ...map, color: map.color.map(row => row.j
 const basic = () => ({ width: 5, height: 1, color: [['W', 'W', 'R', 'B', 'W']], object: [['@', 'F', 'L', 'M', '$']] });
 
 test('every official map parses with direction omitted, and new types have defaults', () => {
-    assert.equal(stage.length, 50);
+    assert.equal(stage.length, 51);
     for (const map of stage) {
         assert.equal(map.direction, undefined);
         assert.doesNotThrow(() => MapParser.parse(map));

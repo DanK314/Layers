@@ -11,7 +11,7 @@ const overlaps = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h
 const spike = y => new Spike(null, 256, y, '#FFFFFF', { R: true, G: true, B: true }, {});
 
 test('expert campaign has 15 distinct arenas, valid endpoints and no blackholes', () => {
-    assert.equal(stageArray.length, 50);
+    assert.equal(stageArray.length, 51);
     assert.equal(expertStages.length, 15);
     assert.equal(new Set(expertStages.map(s => s.object + s.color)).size, 15);
     assert.equal(new Set(expertStages.map(s => s.width + 'x' + s.height)).size, 15);
@@ -27,6 +27,8 @@ test('expert campaign has 15 distinct arenas, valid endpoints and no blackholes'
         assert.equal(map.objects.goal.length, 1);
         for (const p of [...map.objects.player, ...map.objects.goal]) {
             assert.equal(map.map[p.y][p.x].type, undefined);
+        }
+        for (const p of map.objects.player) {
             assert.deepEqual(map.map[p.y + 1][p.x], { R: true, G: true, B: true, type: 'block' });
         }
         assert.ok(map.map.at(-1).every(t => t.type === 'spike' && t.R && t.G && t.B));

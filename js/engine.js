@@ -75,6 +75,13 @@ export class BoxCollider {
             const overlapX = Math.min(x + this.w, other.x + other.w) - Math.max(x, other.x);
             const overlapY = Math.min(y + this.h, other.y + other.h) - Math.max(y, other.y);
             if (overlapX <= epsilon || overlapY <= epsilon) continue;
+            // A moving box reaching feet from below is a floor contact, not
+            // sideways materialization. Preserve horizontal movement.
+            if (Number.isFinite(other.previousY) && y + this.h <= other.previousY + epsilon) {
+                y = other.y - this.h;
+                contacts.push('top');
+                continue;
+            }
             const left = x + this.w / 2 < other.x + other.w / 2;
             x = left ? other.x - this.w : other.x + other.w;
             dx = 0;

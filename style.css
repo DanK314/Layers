@@ -847,3 +847,88 @@ html.starting-game #title-screen {
 #user-map-browser .map-search input { flex: 1 1 160px; min-width: 0; width: 100%; min-height: 44px; padding: 10px; border: 1px solid #555; border-radius: 4px; background: #111; color: #fff; font-size: 16px; }
 #user-map-browser .map-search button { min-height: 44px; padding: 10px 12px; }
 .map-search[hidden] { display: none; }
+
+/* The title's secret is absent until the player discovers it. */
+#title-screen [hidden], #settings-dialog [hidden] { display: none !important; }
+#secret-progress {
+    position: absolute;
+    right: max(14px, env(safe-area-inset-right, 0px));
+    bottom: max(12px, env(safe-area-inset-bottom, 0px));
+    margin: 0;
+    color: #fff;
+    opacity: .35;
+    font: 10px/1.4 "Orbitron", sans-serif;
+    letter-spacing: 2px;
+    pointer-events: none;
+}
+#logo-container { z-index: 2; pointer-events: none; }
+#logo { position: relative; background: #000; }
+#logo-fragment {
+    position: fixed;
+    z-index: 1;
+    width: 48px;
+    height: 48px;
+    transform: translate(-50%, -50%);
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+#logo-fragment span {
+    width: 19px;
+    height: 27px;
+    background: #ff404d;
+    clip-path: polygon(28% 0, 100% 30%, 67% 100%, 0 65%);
+    filter: drop-shadow(0 0 8px #ff304d);
+    animation: secret-float 2s ease-in-out infinite;
+}
+#logo-fragment:focus-visible { outline: 1px solid #ff8088; outline-offset: 4px; border-radius: 50%; }
+#logo-fragment.covered { pointer-events: none; }
+#logo-fragment.covered span { animation: none; }
+@keyframes secret-float { 50% { transform: translateY(-7px) rotate(12deg); opacity: .65; } }
+#logo-repair { position: fixed; z-index: 2; pointer-events: none; }
+#logo-repair svg { display: block; width: 100%; overflow: visible; }
+.sprayed-letters [data-paint-stroke] { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.paint-drips { opacity: 0; }
+.repair-person { opacity: 0; visibility: hidden; }
+#logo-repair.repairing .repair-person { visibility: visible; }
+.repair-upper-arm, .repair-free-arm { transform-origin: 0 153px; }
+.repair-forearm { transform-origin: 18px 143px; }
+.repair-wrist { transform-origin: 27px 144px; }
+.repair-leg-a, .repair-leg-b { transform-origin: 0 183px; }
+.spray-cloud, .handwriting-spray { opacity: 0; }
+#settings-dialog {
+    margin: auto;
+    width: min(440px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    overflow: auto;
+    color: #fff;
+    background: #080808;
+    border: 1px solid #555;
+    border-radius: 8px;
+}
+#settings-dialog::backdrop { background: #0009; }
+.settings-content { display: grid; gap: 16px; padding: 24px; }
+.settings-content h2 { font-size: 18px; letter-spacing: 3px; }
+.settings-volume-control { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; padding: 12px 0; }
+.settings-volume-control label { font-size: 11px; letter-spacing: 2px; }
+.settings-volume-control output { font: 12px monospace; color: #bbb; }
+#settings-volume { grid-column: 1 / -1; width: 100%; min-height: 32px; accent-color: #ddd; cursor: pointer; }
+#settings-volume:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+#secret-stage-label { position: absolute; top: max(54px, env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); color: #8fa; font: 12px/1.5 "Orbitron", sans-serif; letter-spacing: 3px; text-align: center; pointer-events: none; }
+#secret-stage-label[hidden] { display: none; }
+.settings-content h3 { font: 12px/1.5 "Orbitron", sans-serif; letter-spacing: 1px; }
+.settings-content p { color: #bbb; font: 13px/1.7 Arial, sans-serif; }
+#settings-dialog button { min-height: 44px; padding: 12px; border: 1px solid #555; background: #151515; color: white; font: 11px/1.5 "Orbitron", sans-serif; cursor: pointer; }
+#settings-dialog button:hover { background: #262626; }
+#settings-dialog button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+#reset-confirmation { display: grid; gap: 14px; padding: 16px; border: 1px solid #765052; }
+.settings-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#confirm-reset { border-color: #d88 !important; color: #ffbaba !important; }
+#settings-status:empty { display: none; }
+@media (prefers-reduced-motion: reduce) {
+    #logo-fragment span { animation: none; }
+}

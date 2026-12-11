@@ -6,6 +6,7 @@ const CHANNELS = ['R', 'G', 'B'];
 // Landing sources: pulses flash their whole route, while levers latch on/off.
 export class PulseBlocks {
     constructor(map, tileSize = 64) {
+        this.map = map;
         this.tileSize = tileSize;
         this.blocks = [];
         for (let y = 0; y < map.length; y++) for (let x = 0; x < map[y].length; x++) {
@@ -27,6 +28,18 @@ export class PulseBlocks {
 
     isEnabled(x, y) {
         return this.enabled.has(`${x},${y}`) || this.latched.has(`${x},${y}`);
+    }
+
+    setBlockers(blockers) {
+        const signature = JSON.stringify(blockers);
+        if (signature === this.blockerSignature) return;
+        this.blockerSignature = signature;
+        for (const block of this.blocks) {
+            block.routes = Object.fromEntries(CHANNELS.map(layer => [layer,
+                block.tile[layer] ? traceLasers(this.map, layer, block, blockers) : []]));
+        }
+        this.activePaths = Object.fromEntries(CHANNELS.map(layer => [layer,
+            this.blocks.filter(block => this.isEnabled(block.x, block.y)).flatMap(block => block.routes[layer])]));
     }
 
     update(player, layer, deltaTime = 0, previous = player) {

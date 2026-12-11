@@ -1,18 +1,19 @@
-import { createObjectPalette } from "./editor-object-palette.js";
+import { magnetPowered } from './magnet.js';
+import { createObjectPalette } from "./editor-object-palette.js?v=20261208-zero-g";
+import { drawEditorMapCell, EDITOR_COLORS as COLORS } from './editor-map-renderer.js';
 import { copyRegion, cutRegion, pasteRegion, clipboardShortcut } from "./editor-clipboard.js";
 import { fillRectangle, rectangleBounds } from "./editor-rectangle.js";
 import { createMapVerification } from "./map-verification.js";
 import { createEditorHistory, historyShortcut } from "./editor-history.js";
 import { createEditorAutosave } from "./editor-autosave.js";
 import { directionalTile, directionalCell, directionLayer, normalizeDirectionalMap } from "./map-direction.js";
-import { opticalTile, drawOpticalTile, createLaserPreview, drawLaserPaths } from "./laser.js";
-import { airflowDirection, drawAirflow } from "./airflow.js";
-import { drawNeonBlock, drawLightBlock, createNeonLighting } from "./neon.js";
+import { opticalTile, createLaserPreview, drawLaserPaths } from "./laser.js";
+import { airflowDirection } from "./airflow.js";
+import { createNeonLighting } from "./neon.js";
 import { Game } from "./game.js";
 import { MapParser } from "./map.js";
 import {
     areColorTexturesEnabled,
-    drawColorTexture,
     setColorTexturesEnabled
 } from "./texture.js";
 import { uploadMap } from "./map-api.js";
@@ -191,7 +192,7 @@ let selectedAirflowDirection = "0";
 let selectedLaserDirection = 'c';
 let selectedPulseDirection = '2';
 let selectedNotDirection = '2';
-const selectedDeviceDirections = { V: '2', A: '2', Q: '2', D: '2', S: '2', X: '2' };
+const selectedDeviceDirections = { V: '2', A: '2', Q: '2', D: '2', S: '2', X: '2', H: '2' };
 let selectedMirrorDirection = 'k';
 let laserPreviewLayer = 'R';
 const getLaserPreview = createLaserPreview();
@@ -388,15 +389,7 @@ textureToggleButton.addEventListener("click", () => {
  * 색상 정보
  */
 
-const COLORS = {
-    R: "#FF0000",
-    G: "#00FF00",
-    B: "#0000FF",
-    Y: "#FFFF00",
-    M: "#FF00FF",
-    C: "#00FFFF",
-    W: "#FFFFFF"
-};
+
 
 
 /*
@@ -413,6 +406,9 @@ const OBJECTS = {
     },
     "E": { name: "NEON" },
     "T": { name: "LIGHT BLOCK" },
+    "I": { name: "IRON BOX" },
+    "Z": { name: "ZERO-G BOX" },
+    "K": { name: "DIAMAGNETIC" },
 
     "^": {
         name: "SPIKE"
@@ -662,234 +658,14 @@ function getCellFromMouse(event) {
  */
 
 function drawCell(x, y, neonLights = null) {
-
-    const cellSize = getCellSize();
-
-    const px = x * cellSize + camera.x;
-    const py = y * cellSize + camera.y;
-
+    const size = getCellSize();
     const color = colorMap[y][x];
-    const object = objectMap[y][x];
-
-
-    /*
-     * 배경
-     */
-
-    ctx.fillStyle = "#000000";
-
-    ctx.fillRect(
-        px,
-        py,
-        cellSize,
-        cellSize
-    );
-
-
-    /*
-     * 오브젝트가 공기가 아니면
-     * 선택된 색상으로 표시
-     */
-
-    if (
-        object !== "." &&
-        color !== "."
-    ) {
-
-        ctx.fillStyle =
-            COLORS[color];
-
-        ctx.shadowColor =
-            COLORS[color];
-
-        ctx.shadowBlur = 8;
-
-
-        /*
-         * BLOCK
-         */
-
-        if (object === "#") {
-
-            const blockX = px + cellSize * 0.08;
-            const blockY = py + cellSize * 0.08;
-            const blockSize = cellSize * 0.84;
-
-            ctx.fillRect(
-                blockX,
-                blockY,
-                blockSize,
-                blockSize
-            );
-
-            drawColorTexture(
-                ctx,
-                COLORS[color],
-                blockX,
-                blockY,
-                blockSize,
-                blockSize,
-                "rect"
-            );
-        }
-
-
-        /*
-         * SPIKE
-         */
-
-        else if (object === 'E' || object === 'T') {
-            const active = laserPreviewLayer !== 'OFF' && ({ R:'R', G:'G', B:'B', Y:'RG', M:'RB', C:'GB', W:'RGB' }[color] || '').includes(laserPreviewLayer);
-            const lit = active && neonLights?.has(`${x},${y}`);
-            const draw = object === 'T' ? drawLightBlock : drawNeonBlock;
-            draw(ctx, px, py, cellSize, COLORS[color], lit);
-        }
-
-        else if (object === "^") {
-
-            const cx = px + cellSize * 0.5;
-            const cy = py + cellSize * 0.5;
-            const half = cellSize * 0.36;
-
-            ctx.beginPath();
-            ctx.moveTo(cx, py + 2);
-            ctx.lineTo(px + cellSize - 2, cy);
-            ctx.lineTo(cx, py + cellSize - 2);
-            ctx.lineTo(px + 2, cy);
-            ctx.closePath();
-            ctx.fill();
-
-            ctx.beginPath();
-            ctx.moveTo(cx, py + half);
-            ctx.lineTo(px + cellSize - half, cy);
-            ctx.lineTo(cx, py + cellSize - half);
-            ctx.lineTo(px + half, cy);
-            ctx.closePath();
-            ctx.fill();
-
-            drawColorTexture(
-                ctx,
-                COLORS[color],
-                px,
-                py,
-                cellSize,
-                cellSize,
-                "diamond"
-            );
-        }
-
-        /*
-         * MINI BLACKHOLE
-         */
-
-        else if (opticalTile(object)) {
-            const tile = opticalTile(object, directionMap[y][x]);
-            drawOpticalTile(ctx, px, py, cellSize, COLORS[color], tile.type, tile.direction);
-        }
-
-        else if (directionalTile(object)?.type === "airflow") {
-            drawAirflow(ctx, px, py, cellSize, COLORS[color], directionalTile(object, directionMap[y][x]).direction);
-        }
-
-        else if (object === "O") {
-
-            const cx = px + cellSize * 0.5;
-            const cy = py + cellSize * 0.5;
-
-            for (let particle = 0; particle < 8; particle++) {
-                const angle = particle / 8 * Math.PI * 2;
-                const orbit = cellSize * (0.12 + particle * 0.018);
-
-                ctx.beginPath();
-                ctx.arc(
-                    cx + Math.cos(angle) * orbit,
-                    cy + Math.sin(angle) * orbit * 0.75,
-                    Math.max(1, cellSize * 0.035),
-                    0,
-                    Math.PI * 2
-                );
-                ctx.fill();
-            }
-
-            const coreRadius = cellSize * 0.12;
-            const coreX = cx - coreRadius;
-            const coreY = cy - coreRadius;
-            const coreSize = coreRadius * 2;
-
-            ctx.beginPath();
-            ctx.arc(cx, cy, coreRadius, 0, Math.PI * 2);
-            ctx.fill();
-
-            drawColorTexture(
-                ctx,
-                COLORS[color],
-                coreX,
-                coreY,
-                coreSize,
-                coreSize,
-                "circle"
-            );
-        }
-
-
-        /*
-         * PLAYER
-         */
-
-        else if (object === "@") {
-
-            ctx.beginPath();
-
-            ctx.arc(
-                px + cellSize * 0.5,
-                py + cellSize * 0.5,
-                cellSize * 0.30,
-                0,
-                Math.PI * 2
-            );
-
-            ctx.fill();
-        }
-
-
-        /*
-         * GOAL
-         */
-
-        else if (object === "$") {
-
-            ctx.strokeStyle =
-                COLORS[color];
-
-            ctx.lineWidth =
-                Math.max(2, cellSize * 0.08);
-
-            ctx.strokeRect(
-                px + cellSize * 0.2,
-                py + cellSize * 0.2,
-                cellSize * 0.6,
-                cellSize * 0.6
-            );
-        }
-
-        ctx.shadowBlur = 0;
-    }
-
-
-    /*
-     * 맵 격자
-     */
-
-    ctx.strokeStyle = "#5e5e5e";
-
-    ctx.lineWidth = 1;
-
-    ctx.strokeRect(
-        px + 0.5,
-        py + 0.5,
-        cellSize - 1,
-        cellSize - 1
-    );
+    const active = laserPreviewLayer !== 'OFF' && ({ R:'R', G:'G', B:'B', Y:'RG', M:'RB', C:'GB', W:'RGB' }[color] || '').includes(laserPreviewLayer);
+    drawEditorMapCell(ctx, {
+        x: x * size + camera.x, y: y * size + camera.y, size,
+        color, object: objectMap[y][x], direction: directionMap[y][x],
+        lit: active && (objectMap[y][x] === 'H' ? magnetPowered(getLaserPreview(currentMap(), laserPreviewLayer), x, y) : Boolean(neonLights?.has(`${x},${y}`)))
+    });
 }
 
 
@@ -935,7 +711,7 @@ function selectObject(object) {
     if (object === "airflow") object = selectedAirflowDirection;
     if (object === 'laser') object = selectedLaserDirection;
     if (object === 'mirror') object = selectedMirrorDirection;
-    const optical = opticalTile(object, object === 'P' ? selectedPulseDirection : object === 'N' ? selectedNotDirection : ['V', 'A', 'Q', 'D', 'S', 'X'].includes(object) ? selectedDeviceDirections[object] : undefined);
+    const optical = opticalTile(object, object === 'P' ? selectedPulseDirection : object === 'N' ? selectedNotDirection : ['V', 'A', 'Q', 'D', 'S', 'X', 'H'].includes(object) ? selectedDeviceDirections[object] : undefined);
     if (!OBJECTS[object] && !airflowDirection(object) && !optical) {
         return;
     }
@@ -946,9 +722,9 @@ function selectObject(object) {
     opticalPicker.hidden = !optical;
     laserDirections.hidden = optical?.type === 'mirror' || !optical;
     mirrorAngles.hidden = optical?.type !== 'mirror';
-    opticalTitle.textContent = optical?.type === 'mirror' ? 'MIRROR ANGLE' : optical?.type === 'prism' ? 'PRISM INPUT → SIDE OUTPUTS' : optical?.type === 'pulse' ? 'PULSE DIRECTION' : optical?.type === 'not' ? 'NOT OUTPUT · INPUT OPPOSITE' : optical?.type === 'delay' ? 'DELAY 0.1s · INPUT OPPOSITE' : optical?.type === 'lever' ? 'LEVER OUTPUT' : ['and', 'or', 'xor'].includes(optical?.type) ? 'OUTPUT · INPUTS ON BOTH SIDES' : 'LASER DIRECTION';
+    opticalTitle.textContent = optical?.type === 'magnet' ? 'MAGNET DIRECTION · ONE LINE · UNLIMITED' : optical?.type === 'mirror' ? 'MIRROR ANGLE' : optical?.type === 'prism' ? 'PRISM INPUT → SIDE OUTPUTS' : optical?.type === 'pulse' ? 'PULSE DIRECTION' : optical?.type === 'not' ? 'NOT OUTPUT · INPUT OPPOSITE' : optical?.type === 'delay' ? 'DELAY 0.1s · INPUT OPPOSITE' : optical?.type === 'lever' ? 'LEVER OUTPUT' : ['and', 'or', 'xor'].includes(optical?.type) ? 'OUTPUT · INPUTS ON BOTH SIDES' : 'LASER DIRECTION';
     for (const button of [...laserDirectionButtons, ...mirrorAngleButtons]) {
-        button.setAttribute('aria-pressed', String(['P', 'N', 'V', 'A', 'Q', 'D', 'S', 'X'].includes(object) ? button.dataset.laserDirection === 'abcdefgh'[optical.direction] : (button.dataset.laserDirection || button.dataset.mirrorAngle) === object));
+        button.setAttribute('aria-pressed', String(['P', 'N', 'V', 'A', 'Q', 'D', 'S', 'X', 'H'].includes(object) ? button.dataset.laserDirection === 'abcdefgh'[optical.direction] : (button.dataset.laserDirection || button.dataset.mirrorAngle) === object));
     }
     const isAirflow = Boolean(airflowDirection(object));
     if (isAirflow) selectedAirflowDirection = object;
@@ -964,11 +740,11 @@ function selectObject(object) {
         button => {
             button.classList.toggle(
                 "selected",
-                button.dataset.object === (isAirflow ? "airflow" : (({ pulse: 'P', not: 'N', lever: 'V', and: 'A', or: 'Q', xor: 'X', delay: 'D', prism: 'S' }[optical?.type] || optical?.type)) || object)
+                button.dataset.object === (isAirflow ? "airflow" : (({ pulse: 'P', not: 'N', lever: 'V', and: 'A', or: 'Q', xor: 'X', delay: 'D', prism: 'S', magnet: 'H' }[optical?.type] || optical?.type)) || object)
             );
         }
     );
-    if (optical) opticalPicker.scrollIntoView({ block: 'nearest' });
+    if (typeof objectPalette !== 'undefined') objectPalette.syncSelection(objectButtons.length ? [...objectButtons].find(button => button.classList.contains('selected'))?.dataset.object : object);
 }
 
 
@@ -980,7 +756,7 @@ laserDirectionButtons.forEach(button => button.addEventListener('click', () => {
     } else if (selectedObject === 'N') {
         selectedNotDirection = String('abcdefgh'.indexOf(button.dataset.laserDirection));
         selectObject('N');
-    } else if (['V', 'A', 'Q', 'D', 'S', 'X'].includes(selectedObject)) {
+    } else if (['V', 'A', 'Q', 'D', 'S', 'X', 'H'].includes(selectedObject)) {
         selectedDeviceDirections[selectedObject] = String('abcdefgh'.indexOf(button.dataset.laserDirection));
         selectObject(selectedObject);
     } else selectObject(button.dataset.laserDirection);
@@ -1047,7 +823,7 @@ colorButtons.forEach(button => {
 
 
 /*
- * 1–5 select object categories; Backspace selects the eraser.
+ * 1–7 select object categories; Backspace selects the eraser.
  */
 window.addEventListener('keydown', event => {
     if (previewGame || document.querySelector('dialog[open]')) return;
@@ -1061,7 +837,7 @@ window.addEventListener('keydown', event => {
 
 function paintCell(x, y) {
 
-    const cell = directionalCell(selectedObject, selectedObject === 'P' ? selectedPulseDirection : selectedObject === 'N' ? selectedNotDirection : ['V', 'A', 'Q', 'D', 'S', 'X'].includes(selectedObject) ? selectedDeviceDirections[selectedObject] : undefined);
+    const cell = directionalCell(selectedObject, selectedObject === 'P' ? selectedPulseDirection : selectedObject === 'N' ? selectedNotDirection : ['V', 'A', 'Q', 'D', 'S', 'X', 'H'].includes(selectedObject) ? selectedDeviceDirections[selectedObject] : undefined);
     objectMap[y][x] = cell.object;
     directionMap[y][x] = cell.direction;
 
@@ -1283,7 +1059,7 @@ function finishPointerInteraction(event) {
             selection = { start: rectangleStart, end: rectangleEnd };
             copySelectionButton.disabled = false;
             clipboardStatus.textContent = 'Area selected. Ctrl+C to copy, Ctrl+X to cut (Cmd on Mac).';
-        } else if (editorTool === 'rectangle' && fillRectangle(currentMap(), rectangleStart, rectangleEnd, selectedObject, selectedColor, selectedObject === 'P' ? selectedPulseDirection : selectedObject === 'N' ? selectedNotDirection : ['V', 'A', 'Q', 'D', 'S', 'X'].includes(selectedObject) ? selectedDeviceDirections[selectedObject] : undefined)) mapChanged();
+        } else if (editorTool === 'rectangle' && fillRectangle(currentMap(), rectangleStart, rectangleEnd, selectedObject, selectedColor, selectedObject === 'P' ? selectedPulseDirection : selectedObject === 'N' ? selectedNotDirection : ['V', 'A', 'Q', 'D', 'S', 'X', 'H'].includes(selectedObject) ? selectedDeviceDirections[selectedObject] : undefined)) mapChanged();
     }
     rectangleStart = rectangleEnd = null;
     draw();
@@ -1441,7 +1217,7 @@ function parseMapCode(code) {
 
     if (
         colorRows.some(row => /[^.WRGBYMC]/.test(row)) ||
-        objectRows.some(row => /[^.#^O@$01234567abcdefghijklmnopFLMPNVAQDSETX]/.test(row))
+        objectRows.some(row => /[^.#^O@$01234567abcdefghijklmnopFLMPNVAQDSETXIHK]/.test(row))
     ) {
         throw new Error("Map code contains an unknown color or object.");
     }

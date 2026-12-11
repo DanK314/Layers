@@ -21,7 +21,7 @@
     <div id="title-screen">
 
         <h1 id="logo-container">
-            <img src="logo.png" id="logo">
+            <img src="logo.png" id="logo" alt="LAYER:S">
         </h1>
 
         <div id="menu">
@@ -43,15 +43,72 @@
             </div>
 
             <div class="menu-item" data-menu="map-maker">
-                MAP MAKER
+                MAP EDITOR
             </div>
 
             <div class="menu-item" data-menu="keybindings">KEY BINDINGS</div>
 
-            <div class="menu-item" data-menu="color-textures">
+            <div class="menu-item" data-menu="color-textures" tabindex="0" role="button">
                 TEXTURES: ON
             </div>
 
+            <div class="menu-item" data-menu="settings">SETTINGS</div>
+
+        </div>
+
+        <button id="logo-fragment" type="button" aria-label="Collect color fragment" hidden><span></span></button>
+        <p id="secret-progress" role="status" aria-live="polite" hidden></p>
+        <div id="logo-repair" aria-hidden="true" hidden>
+            <svg viewBox="0 0 600 240" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <filter id="paint-rough"><feTurbulence baseFrequency=".08" numOctaves="2" seed="8" result="noise"/><feDisplacementMap in="SourceGraphic" in2="noise" scale="3"/></filter>
+                    <linearGradient id="spray-fade"><stop stop-color="white" stop-opacity=".45"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+                </defs>
+                <g class="sprayed-letters" stroke="white" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" filter="url(#paint-rough)">
+                    <path data-paint-stroke data-letter="L" data-stand="25" pathLength="1" d="M57 62 54 137"/>
+                    <path data-paint-stroke data-letter="L" data-stand="25" pathLength="1" d="M54 137 101 140"/>
+                    <path data-paint-stroke data-letter="A" data-stand="105" pathLength="1" d="M119 139 146 63 173 141"/>
+                    <path data-paint-stroke data-letter="A" data-stand="105" pathLength="1" d="M130 111 162 113"/>
+                    <path data-paint-stroke data-letter="Y" data-stand="175" pathLength="1" d="M183 66 209 101 238 63"/>
+                    <path data-paint-stroke data-letter="Y" data-stand="175" pathLength="1" d="M209 101 208 140"/>
+                    <path data-paint-stroke data-letter="E" data-stand="235" pathLength="1" d="M258 67 257 139"/>
+                    <path data-paint-stroke data-letter="E" data-stand="235" pathLength="1" d="M258 67 304 66"/>
+                    <path data-paint-stroke data-letter="E" data-stand="235" pathLength="1" d="M258 102 295 103"/>
+                    <path data-paint-stroke data-letter="E" data-stand="235" pathLength="1" d="M257 139 305 137"/>
+                    <path data-paint-stroke data-letter="R" data-stand="295" pathLength="1" d="M326 140 328 65"/>
+                    <path data-paint-stroke data-letter="R" data-stand="295" pathLength="1" d="M328 65 361 66 Q387 83 359 102 L328 102"/>
+                    <path data-paint-stroke data-letter="R" data-stand="295" pathLength="1" d="M355 102 383 140"/>
+                    <path data-paint-stroke data-letter=":" data-stand="375" pathLength="1" d="M409 85 410 87"/>
+                    <path data-paint-stroke data-letter=":" data-stand="375" pathLength="1" d="M409 123 409 125"/>
+                    <path data-paint-stroke data-letter="S" data-stand="410" pathLength="1" d="M480 70 Q428 53 438 88 Q442 100 462 103 Q500 111 476 137 Q456 151 433 134"/>
+                    <path class="paint-drips" stroke-width="3" d="M56 139 55 158 M172 139 173 151 M303 137 304 163 M383 140 385 153 M462 143 463 157"/>
+                </g>
+                <path class="handwriting-spray" fill="white" opacity=".3"/>
+                <g class="repair-person" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+                    <g class="repair-body">
+                        <g class="repair-head">
+                            <circle cx="0" cy="132" r="12" fill="black"/>
+                            <path d="M3 129h1 M7 129h1" stroke-width="2"/>
+                        </g>
+                        <path d="M0 144 0 183"/>
+                        <path class="repair-free-arm" d="M0 153 -11 164 -15 177"/>
+                        <path class="repair-leg-a" d="M0 183 -13 209"/><path class="repair-leg-b" d="M0 183 14 208"/>
+                        <g class="repair-upper-arm">
+                            <path d="M0 153 18 143"/>
+                            <g class="repair-forearm">
+                                <path d="M18 143 27 144"/>
+                                <g class="repair-wrist">
+                                    <g class="repair-can">
+                                        <rect x="24" y="130" width="12" height="23" rx="2" fill="#888" stroke-width="2"/>
+                                        <path d="M29 130 29 126 34 126" stroke-width="2"/>
+                                    </g>
+                                    <path class="spray-cloud" d="m35 128 69-28v53Z" fill="url(#spray-fade)" stroke="none"/>
+                                </g>
+                            </g>
+                        </g>
+                    </g>
+                </g>
+            </svg>
         </div>
 
         <div id="menu-helper">
@@ -65,6 +122,7 @@
     </div>
     <div id="game-screen">
         <canvas id="canvas"></canvas>
+        <p id="secret-stage-label" role="status" aria-live="polite" hidden></p>
 
         <div id="game-actions" aria-label="Game actions">
             <button id="home-button" type="button">HOME</button>
@@ -84,6 +142,27 @@
         </div>
     </div>
 
+    <dialog id="settings-dialog" aria-labelledby="settings-title">
+        <section class="settings-content">
+            <h2 id="settings-title">SETTINGS</h2>
+            <div class="settings-volume-control">
+                <label for="settings-volume">VOLUME</label>
+                <output id="settings-volume-value" for="settings-volume">100%</output>
+                <input id="settings-volume" type="range" min="0" max="100" step="1" value="100">
+            </div>
+            <button id="reset-data" type="button">RESET SAVED DATA</button>
+            <section id="reset-confirmation" hidden aria-labelledby="reset-title">
+                <h3 id="reset-title">RESET SAVED DATA?</h3>
+                <p id="reset-description"></p>
+                <div class="settings-actions">
+                    <button id="cancel-reset" type="button">CANCEL</button>
+                    <button id="confirm-reset" type="button">RESET ALL DATA</button>
+                </div>
+            </section>
+            <p id="settings-status" role="status" aria-live="polite"></p>
+            <button id="close-settings" type="button">BACK</button>
+        </section>
+    </dialog>
     <dialog id="keybinding-dialog" aria-labelledby="keybinding-title">
         <section class="keybinding-content">
             <h2 id="keybinding-title">KEY BINDINGS</h2>

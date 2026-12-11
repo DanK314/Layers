@@ -27,6 +27,7 @@ function canvas() {
 }
 globalThis.document = { documentElement: { dataset: {} }, createElement: () => canvas() };
 const { Game } = await import('../js/game.js');
+const { createStageZero } = await import('../js/stage-zero.js');
 const { parseUserMapData } = await import('../js/user-map.js');
 const stage = (floor = 'W') => parseUserMapData({ mapData: {
   width: 4, height: 3,
@@ -847,4 +848,47 @@ test('XOR output is lethal for exactly one lit input and turns off when both inp
       game.draw(0);
     } finally { game.stop(); }
   }
+});
+
+test('real stage-1 backwards jump with three airborne changes enters stage zero once', () => {
+  let entries = 0;
+  const game = new Game(canvas(), null, null, false, false, { stageIndex: 0, onSecretStage: () => entries++ });
+  try {
+    for (let i = 0; i < 100; i++) game.update(1 / 60);
+    game.setInput('left', true);
+    game.jump();
+    for (let i = 0; i < 30; i++) {
+      if ([4, 8, 12].includes(i)) game.cycleLayer();
+      game.update(1 / 60);
+    }
+    assert.equal(entries, 1);
+    const frozen = game.getOnlineState();
+    for (let i = 0; i < 10; i++) { game.cycleLayer(); game.jump(); game.update(1 / 60); }
+    assert.equal(entries, 1);
+    assert.deepEqual(game.getOnlineState(), frozen);
+  } finally { game.stop(); }
+});
+
+test('fragment goals stay playable after collection and clear only on returning to the entrance', () => {
+  let cleared = false, campaignClears = 0, entrances = 0, fragments = 0;
+  const game = new Game(canvas(), stage(), ended => { if (ended) cleared = true; }, false, false,
+    { goalFragment: '#55ff88', onFragmentCollected: () => fragments++, onStageCleared: () => campaignClears++, onSecretStage: () => entrances++ });
+  try {
+    for (let i = 0; i < 100; i++) game.update(1 / 60);
+    assert.equal(cleared, false, 'entrance is inactive before collection');
+    game.setInput('right', true);
+    for (let i = 0; i < 100 && !fragments; i++) game.update(1 / 60);
+    game.setInput('right', false);
+    assert.equal(fragments, 1);
+    assert.equal(cleared, false, 'fragment is not an immediate exit');
+    game.draw(0);
+    for (let i = 0; i < 10; i++) game.update(1 / 60);
+    assert.equal(fragments, 1);
+    game.setInput('left', true);
+    for (let i = 0; i < 100 && !cleared; i++) game.update(1 / 60);
+    assert.equal(cleared, true);
+    assert.equal(campaignClears, 0);
+    assert.equal(entrances, 0);
+    game.draw(0);
+  } finally { game.stop(); }
 });

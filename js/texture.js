@@ -1,7 +1,7 @@
 const COLOR_TEXTURE_STORAGE_KEY = "layer-s-color-textures";
 
-let colorTexturesEnabled =
-    localStorage.getItem(COLOR_TEXTURE_STORAGE_KEY) !== "false";
+let colorTexturesEnabled = true;
+try { colorTexturesEnabled = localStorage.getItem(COLOR_TEXTURE_STORAGE_KEY) !== "false"; } catch {}
 
 document.documentElement.dataset.colorTextures =
     colorTexturesEnabled ? "on" : "off";
@@ -25,10 +25,10 @@ export function areColorTexturesEnabled() {
 
 export function setColorTexturesEnabled(enabled) {
     colorTexturesEnabled = enabled;
-    localStorage.setItem(
+    try { localStorage.setItem(
         COLOR_TEXTURE_STORAGE_KEY,
         String(enabled)
-    );
+    ); } catch {}
     document.documentElement.dataset.colorTextures =
         enabled ? "on" : "off";
 }
