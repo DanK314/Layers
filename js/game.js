@@ -1,3 +1,4 @@
+import { GravityControllers, gravityFrame, collisionGravityDirection, isGravitySupport, teleportToGravitySurface, drawGravityController } from './gravity.js';
 import { keyBindings } from "./keybindings.js";
 import { audioSettings } from './audio-settings.js';
 import { createCollisionWorld } from "./engine.js";
@@ -7,7 +8,7 @@ import { LightBlock } from "./light-block.js";
 import { Block } from "./block.js";
 import { stageArray } from "./map.js";
 import { Player } from "./player.js";
-import { IronBoxes, drawIronBox, drawZeroGravityBox } from './iron-box.js';
+import { IronBoxes, drawIronBox, drawZeroGravityBox, drawMirrorBox, drawDiamagneticBox, drawLaserBox, drawLaserBoxField } from './iron-box.js';
 import { applyMagnetForce, drawMagnet, magnetPowered, magnetReach } from './magnet.js';
 import { drawDiamagnetic } from './diamagnetic.js';
 import { Particle } from "./particle.js";
@@ -43,6 +44,10 @@ export class Game {
 
     #blocks = [];
     #ironBoxes;
+    #gravityControllers;
+    #cameraRotation = 0;
+    #gravityFlashTime = 0;
+    #lightBounds = { x: 0, y: 0, w: 1, h: 1 };
     #magnets = [];
     #magneticShields = [];
     #opticalBodies = new WeakSet();
@@ -170,12 +175,13 @@ export class Game {
 
         this.#canvas.width = window.innerWidth;
         this.#canvas.height = window.innerHeight;
-        this.#lightCanvas.width = Math.max(1, Math.ceil(this.#canvas.width * LIGHT_RESOLUTION));
-        this.#lightCanvas.height = Math.max(1, Math.ceil(this.#canvas.height * LIGHT_RESOLUTION));
-        this.#lightCtx.setTransform(
-            this.#lightCanvas.width / this.#canvas.width, 0, 0,
-            this.#lightCanvas.height / this.#canvas.height, 0, 0
-        );
+        const side = this.#gravityControllers?.tiles.length ? Math.ceil(Math.hypot(this.#canvas.width, this.#canvas.height)) : 0;
+        const w = side || this.#canvas.width, h = side || this.#canvas.height;
+        this.#lightBounds = { x: (this.#canvas.width - w) / 2, y: (this.#canvas.height - h) / 2, w, h };
+        this.#lightCanvas.width = Math.max(1, Math.ceil(w * LIGHT_RESOLUTION));
+        this.#lightCanvas.height = Math.max(1, Math.ceil(h * LIGHT_RESOLUTION));
+        const sx = this.#lightCanvas.width / w, sy = this.#lightCanvas.height / h;
+        this.#lightCtx.setTransform(sx, 0, 0, sy, -this.#lightBounds.x * sx, -this.#lightBounds.y * sy);
         this.#createFallingStars();
 
         // Match the touch controls: fit two extra tiles on mobile screens.
@@ -210,6 +216,12 @@ export class Game {
     }
 
     #updateCamera(deltaTime = 1 / 60, snap = false) {
+        if (this.#player.gravityDirection !== 4 || Math.abs(this.#cameraRotation) > .001) {
+            const follow = snap ? 1 : 1 - Math.exp(-CAMERA_SMOOTHING * Math.min(deltaTime, .1));
+            this.#offsetX += (this.#canvas.width / 2 - (this.#renderPlayerX + this.#player.w / 2) * this.#scale - this.#offsetX) * follow;
+            this.#offsetY += (this.#canvas.height / 2 - (this.#renderPlayerY + this.#player.h / 2) * this.#scale - this.#offsetY) * follow;
+            return;
+        }
         const playerCenterX =
             (this.#renderPlayerX + this.#player.w / 2) * this.#scale;
         const playerCenterY =
@@ -255,12 +267,11 @@ export class Game {
         const screenRight = screenX + width * this.#scale;
         const screenBottom = screenY + height * this.#scale;
 
-        return (
-            screenRight >= 0 &&
-            screenBottom >= 0 &&
-            screenX <= this.#canvas.width &&
-            screenY <= this.#canvas.height
-        );
+        const c = Math.abs(Math.cos(this.#cameraRotation)), s = Math.abs(Math.sin(this.#cameraRotation));
+        const w = c * this.#canvas.width + s * this.#canvas.height;
+        const h = s * this.#canvas.width + c * this.#canvas.height;
+        const left = (this.#canvas.width - w) / 2, top = (this.#canvas.height - h) / 2;
+        return screenRight >= left && screenBottom >= top && screenX <= left + w && screenY <= top + h;
     }
 
     #createFallingStars() {
@@ -343,6 +354,9 @@ export class Game {
         this.#explosionLightPoint = null;
         this.#layerFlashTime = 0;
         this.#goal = null;
+        this.#gravityControllers = new GravityControllers(stage.map, this.#tileSize);
+        this.#cameraRotation = 0;
+        this.#gravityFlashTime = 0;
 
         this.#resize();
         this.#createBlocks(stage.map);
@@ -477,6 +491,7 @@ export class Game {
         this.#explosionLightPoint = explosionPoint;
         this.#explosionLightTime = this.#explosionLightDuration;
         this.#ironBoxes.reset();
+        this.#gravityControllers.reset();
         this.#pulseBlocks?.reset();
         this.#laserCircuit?.reset();
         this.#syncIronBoxLasers();
@@ -729,9 +744,7 @@ export class Game {
         // Drop ground contact immediately; Player preserves the short coyote window.
         if (![...this.#blocks, ...this.#ironBoxes.active(nextLayer)].some(block =>
             block.isSolid(nextLayer) &&
-            this.#player.x < block.x + block.w &&
-            this.#player.x + this.#player.w > block.x &&
-            Math.abs(this.#player.y + this.#player.h - block.y) < 1e-7
+            isGravitySupport(this.#player, block)
         )) this.#player.setGrounded(false);
 
         this.#layerFlashColor = this.#layerColors[this.#activeLayer];
@@ -742,8 +755,10 @@ export class Game {
         this.#layerChangeSound.currentTime = 0;
         this.#layerChangeSound.play().catch(() => {});
 
+        if (this.#applyPlayerGravity()) return;
+        if (this.#applyBoxGravity()) { this.#syncIronBoxLasers(); this.#syncLightBlocks(); }
         // Check materialization before collision resolution can push the player out.
-        if (this.#isPlayerEmbedded()) this.#explodePlayer();
+        if (this.#isPlayerEmbedded() || this.#ironBoxes.touchesLaserBox(this.#player, nextLayer)) this.#explodePlayer();
         else if (this.#stageIndex === 0 && this.#onSecretStage) this.#secretJump.cycle(this.#player);
     }
 
@@ -798,7 +813,40 @@ export class Game {
         this.#onStageEnded?.(false);
     }
 
+    #applyPlayerGravity() {
+        if (!this.#gravityControllers.apply(this.#player, this.#activeLayer)) return false;
+        const solids = [...this.#collisionWorlds[this.#activeLayer],
+            ...this.#ironBoxes.active(this.#activeLayer).map(box => box.getCollisionData())];
+        if (!teleportToGravitySurface(this.#player, solids)) {
+            this.#explodePlayer();
+            return true;
+        }
+        this.#player.setGrounded(true);
+        this.#renderPlayerX = this.#player.x; this.#renderPlayerY = this.#player.y;
+        this.#cameraRotation = this.#player.gravityAngle;
+        this.#updateCamera(0, true);
+        this.#gravityFlashTime = .06;
+        return false;
+    }
+
+    #applyBoxGravity() {
+        let changed = false;
+        for (const box of this.#ironBoxes.active(this.#activeLayer)) {
+            if (!this.#gravityControllers.apply(box, this.#activeLayer)) continue;
+            changed = true;
+            const solids = [...this.#collisionWorlds[this.#activeLayer],
+                ...this.#ironBoxes.active(this.#activeLayer).filter(other => other !== box).map(other => other.getCollisionData())];
+            if (!teleportToGravitySurface(box, solids)) {
+                box.alive = false;
+                this.#breakIronBoxes([box]);
+            }
+        }
+        return changed;
+    }
+
     #syncPlayerRendering() {
+        this.#cameraRotation = this.#player.gravityAngle;
+        this.#gravityFlashTime = 0;
         this.#previousPlayerX = this.#renderPlayerX = this.#player.x;
         this.#previousPlayerY = this.#renderPlayerY = this.#player.y;
     }
@@ -816,6 +864,7 @@ export class Game {
         this.#previousPlayerY = this.#player.y;
         if (this.#raceFrozen || this.#countdownPaused) return;
 
+        this.#gravityFlashTime = Math.max(0, this.#gravityFlashTime - deltaTime);
         this.#explosionLightTime = Math.max(
             0,
             this.#explosionLightTime - deltaTime
@@ -872,11 +921,13 @@ export class Game {
             for (const magnet of this.#magnets) {
                 applyMagnetForce(magnet, box, this.#activeLayer, deltaTime,
                     magnetPowered(this.#laserPaths[this.#activeLayer], magnet.x / this.#tileSize, magnet.y / this.#tileSize),
-                    this.#tileSize, this.#magneticShields);
+                    this.#tileSize, [...this.#magneticShields, ...this.#ironBoxes.magneticShields()]);
             }
         }, this.#player);
+        this.#applyBoxGravity();
         const destroyedBoxes = this.#ironBoxes.active(this.#activeLayer).filter(box =>
             box.y > this.#mapHeight * this.#tileSize + VOID_DEATH_MARGIN ||
+            box.gravityDirection !== 4 && (box.y + box.h < -VOID_DEATH_MARGIN || box.x + box.w < -VOID_DEATH_MARGIN || box.x > this.#mapWidth * this.#tileSize + VOID_DEATH_MARGIN) ||
             this.#spikes.some(spike => spike.isSolid(this.#activeLayer) && box.isCollidingWith(spike.hitbox)));
         for (const box of destroyedBoxes) box.alive = false;
         this.#breakIronBoxes(destroyedBoxes);
@@ -897,12 +948,15 @@ export class Game {
 
         if (
             this.#player.y >
-            this.#mapHeight * this.#tileSize + VOID_DEATH_MARGIN
+            this.#mapHeight * this.#tileSize + VOID_DEATH_MARGIN ||
+            this.#player.gravityDirection !== 4 && (this.#player.y + this.#player.h < -VOID_DEATH_MARGIN ||
+                this.#player.x + this.#player.w < -VOID_DEATH_MARGIN || this.#player.x > this.#mapWidth * this.#tileSize + VOID_DEATH_MARGIN)
         ) {
 
             this.#pulseBlocks?.reset();
             this.#laserCircuit?.reset();
             this.#ironBoxes.reset();
+            this.#gravityControllers.reset();
             this.#syncIronBoxLasers();
             this.#syncLightBlocks();
             this.#player.respawn();
@@ -917,28 +971,30 @@ export class Game {
          * 현재 레이어에서 실체화되는 블록만 충돌시킨다.
          */
 
-        const pushX = this.#player.x;
-        const pushVelocity = this.#player.vx;
+        const frame = gravityFrame(collisionGravityDirection(this.#player));
+        const pushX = this.#player.x * frame.rx + this.#player.y * frame.ry;
+        const pushVelocity = this.#player.vx * frame.rx + this.#player.vy * frame.ry;
         const pushedBox = this.#ironBoxes.push(this.#player, this.#previousPlayerX, this.#activeLayer,
             this.#collisionWorlds[this.#activeLayer], this.#previousPlayerY);
         const lifted = this.#ironBoxes.lift(this.#player, this.#previousPlayerY, this.#activeLayer,
-            this.#collisionWorlds[this.#activeLayer], deltaTime);
+            this.#collisionWorlds[this.#activeLayer], deltaTime, this.#previousPlayerX);
         const solidBlocks = [...this.#collisionWorlds[this.#activeLayer],
             ...this.#ironBoxes.active(this.#activeLayer).map(box => {
                 const data = box.getCollisionData();
-                if (lifted.has(box)) data.faces.bottom = false;
+                if (lifted.has(box)) data.faces[frame.gx > 0 ? 'right' : frame.gx < 0 ? 'left' : frame.gy > 0 ? 'bottom' : 'top'] = false;
                 return data;
             })];
         const contacts = this.#player.resolveCollisions(solidBlocks);
         // Keep some momentum on a successful push; blocked pushes still stop at walls.
-        if (pushedBox && Math.abs(this.#player.x - pushX) < 1e-7 &&
+        if (pushedBox && Math.abs(this.#player.x * frame.rx + this.#player.y * frame.ry - pushX) < 1e-7 &&
             contacts.some(side => side === 'left' || side === 'right')) {
-            this.#player.vx = pushVelocity * IRON_BOX_PUSH_SPEED_RETENTION;
+            const tangent = this.#player.vx * frame.rx + this.#player.vy * frame.ry;
+            const change = pushVelocity * IRON_BOX_PUSH_SPEED_RETENTION - tangent;
+            this.#player.vx += frame.rx * change; this.#player.vy += frame.ry * change;
         }
-        this.#player.setGrounded(contacts.includes('top') && this.#player.vy === 0 && solidBlocks.some(block =>
-            Math.min(this.#player.x + this.#player.w, block.x + block.w) - Math.max(this.#player.x, block.x) > 1e-8 &&
-            Math.abs(this.#player.y + this.#player.h - block.y) < 1e-8
-        ));
+        this.#player.setGrounded(contacts.includes('top') && Math.abs(this.#player.vx * frame.gx + this.#player.vy * frame.gy) < 1e-8 &&
+            solidBlocks.some(block => isGravitySupport(this.#player, block)));
+        if (this.#applyPlayerGravity()) return;
 
         if (this.#isPlayerEmbedded()) {
             this.#explodePlayer();
@@ -946,13 +1002,16 @@ export class Game {
         }
 
         const previousPosition = { x: this.#previousPlayerX, y: this.#previousPlayerY };
+        if (this.#ironBoxes.touchesLaserBox(this.#player, this.#activeLayer, previousPosition)) {
+            this.#explodePlayer();
+            return;
+        }
         this.#pulseBlocks.update(this.#player, this.#activeLayer, deltaTime, previousPosition);
         this.#syncIronBoxLasers(deltaTime);
         if (this.#syncLightBlocks()) {
             if (this.#isPlayerEmbedded()) { this.#explodePlayer(); return; }
             const supported = [...this.#collisionWorlds[this.#activeLayer], ...this.#ironBoxes.active(this.#activeLayer)].some(block =>
-                Math.min(this.#player.x + this.#player.w, block.x + block.w) - Math.max(this.#player.x, block.x) > 1e-8 &&
-                Math.abs(this.#player.y + this.#player.h - block.y) < 1e-8);
+                isGravitySupport(this.#player, block));
             if (!supported) this.#player.setGrounded(false);
         }
         if (this.#laserPaths[this.#activeLayer].some(path => path.segments.some(segment =>
@@ -1119,14 +1178,16 @@ export class Game {
     }
 
     draw(deltaTime = 1 / 60, interpolation = 1) {
-        // Interpolate presentation only; collisions, input and race times stay at 60 Hz.
+        // Teleports must never be interpolated into a visible trip across the room.
+        const positionInterpolation = this.#gravityFlashTime > 0 ? 1 : interpolation;
         this.#renderPlayerX = this.#previousPlayerX +
-            (this.#player.x - this.#previousPlayerX) * interpolation;
+            (this.#player.x - this.#previousPlayerX) * positionInterpolation;
         this.#renderPlayerY = this.#previousPlayerY +
-            (this.#player.y - this.#previousPlayerY) * interpolation;
+            (this.#player.y - this.#previousPlayerY) * positionInterpolation;
 
         const ctx = this.#ctx;
 
+        this.#cameraRotation = this.#player.gravityAngle;
         this.#updateCamera(deltaTime);
 
         ctx.clearRect(
@@ -1136,6 +1197,10 @@ export class Game {
             this.#canvas.height
         );
 
+        ctx.save();
+        ctx.translate(this.#canvas.width / 2, this.#canvas.height / 2);
+        ctx.rotate(this.#cameraRotation);
+        ctx.translate(-this.#canvas.width / 2, -this.#canvas.height / 2);
         ctx.globalCompositeOperation = "screen";
 
         for (const flow of this.#airflows) {
@@ -1286,8 +1351,8 @@ export class Game {
         for (const box of this.#ironBoxes.boxes) {
             if (!box.alive || !this.#isVisible(box.x, box.y, box.w, box.h)) continue;
             ctx.globalAlpha = box.isSolid(this.#activeLayer) ? 1 : .25;
-            (box.zeroGravity ? drawZeroGravityBox : drawIronBox)(ctx, this.#offsetX + box.x * this.#scale, this.#offsetY + box.y * this.#scale,
-                box.w * this.#scale, box.color);
+            (box.lethal ? drawLaserBox : box.mirror ? drawMirrorBox : box.magneticShield ? drawDiamagneticBox : box.zeroGravity ? drawZeroGravityBox : drawIronBox)(ctx, this.#offsetX + box.x * this.#scale, this.#offsetY + box.y * this.#scale,
+                box.w * this.#scale, box.color, box.direction);
         }
         ctx.globalAlpha = 1;
         for (const tile of this.#neonTiles) {
@@ -1311,13 +1376,21 @@ export class Game {
                 tile.type === 'delay' ? this.#laserCircuit.delayProgress(tile.x / this.#tileSize, tile.y / this.#tileSize, this.#activeLayer) : null);
         }
         ctx.globalAlpha = 1;
+        for (const tile of this.#gravityControllers.tiles) {
+            if (!this.#isVisible(tile.x, tile.y, tile.w, tile.h)) continue;
+            ctx.globalAlpha = tile[this.#activeLayer] ? 1 : .3;
+            const color = `rgb(${['R', 'G', 'B'].map(c => tile[c] ? 255 : 0).join(',')})`;
+            drawGravityController(ctx, this.#offsetX + tile.x * this.#scale, this.#offsetY + tile.y * this.#scale,
+                this.#tileSize * this.#scale, color, tile.direction);
+        }
+        ctx.globalAlpha = 1;
         // World objects share the lighting mask; laser beams remain emissive above it.
         for (const magnet of this.#magnets) {
             ctx.globalAlpha = magnet[this.#activeLayer] ? 1 : .3;
             drawMagnet(ctx, this.#offsetX + magnet.x * this.#scale, this.#offsetY + magnet.y * this.#scale,
                 this.#tileSize * this.#scale, magnet.color, magnet.direction,
                 magnetPowered(this.#laserPaths[this.#activeLayer], magnet.x / this.#tileSize, magnet.y / this.#tileSize),
-                Boolean(magnet[this.#activeLayer]), magnetReach(magnet, this.#activeLayer, this.#magneticShields) * this.#scale);
+                Boolean(magnet[this.#activeLayer]), magnetReach(magnet, this.#activeLayer, [...this.#magneticShields, ...this.#ironBoxes.magneticShields()]) * this.#scale);
         }
         for (const shield of this.#magneticShields) {
             ctx.globalAlpha = shield[this.#activeLayer] ? 1 : .3;
@@ -1327,6 +1400,11 @@ export class Game {
         ctx.globalAlpha = 1;
         this.#drawFlashlight();
         drawLaserPaths(ctx, this.#laserPaths[this.#activeLayer], this.#tileSize * this.#scale, this.#offsetX, this.#offsetY);
+        for (const box of this.#ironBoxes.active(this.#activeLayer)) {
+            if (!box.lethal || !this.#isVisible(box.x, box.y, box.w, box.h)) continue;
+            drawLaserBoxField(ctx, this.#offsetX + box.x * this.#scale, this.#offsetY + box.y * this.#scale,
+                box.w * this.#scale, box.color);
+        }
         this.#drawFallingStars(deltaTime);
 
         /*
@@ -1463,6 +1541,15 @@ export class Game {
             ctx.restore();
         }
 
+        ctx.restore();
+        if (this.#gravityFlashTime > 0) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.globalAlpha = .3;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, this.#canvas.width, this.#canvas.height);
+            ctx.restore();
+        }
         this.#drawLayerIndicator();
         this.#drawTransition();
     }
@@ -1475,12 +1562,7 @@ export class Game {
         lightCtx.globalCompositeOperation = "source-over";
         lightCtx.globalAlpha = 1;
         lightCtx.fillStyle = "#000000";
-        lightCtx.fillRect(
-            0,
-            0,
-            this.#canvas.width,
-            this.#canvas.height
-        );
+        lightCtx.fillRect(this.#lightBounds.x, this.#lightBounds.y, this.#lightBounds.w, this.#lightBounds.h);
 
         const drawLight = (centerX, centerY, radius, strength) => {
 
@@ -1596,10 +1678,10 @@ export class Game {
         ctx.globalCompositeOperation = "source-over";
         ctx.drawImage(
             this.#lightCanvas,
-            0,
-            0,
-            this.#canvas.width,
-            this.#canvas.height
+            this.#lightBounds.x,
+            this.#lightBounds.y,
+            this.#lightBounds.w,
+            this.#lightBounds.h
         );
         ctx.restore();
 

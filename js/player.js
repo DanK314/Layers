@@ -1,3 +1,4 @@
+import { bodyGravityFrame } from './gravity.js';
 import { keyBindings } from "./keybindings.js";
 import { audioSettings } from './audio-settings.js';
 
@@ -131,7 +132,10 @@ export class Player extends GameObject {
             return;
         }
 
-        this.vy = -820;
+        const frame = bodyGravityFrame(this);
+        const vertical = this.vx * frame.gx + this.vy * frame.gy;
+        this.vx += frame.gx * (-820 - vertical);
+        this.vy += frame.gy * (-820 - vertical);
         this.#isGrounded = false;
         this.#coyoteRemaining = 0;
         this.#onJump?.();
@@ -141,7 +145,15 @@ export class Player extends GameObject {
         this.#jumpSound.play().catch(() => {});
     }
 
+    setGravityDirection(direction) {
+        if (!super.setGravityDirection(direction)) return false;
+        this.#isGrounded = false;
+        this.#coyoteRemaining = 0;
+        return true;
+    }
+
     respawn() {
+        this.resetGravity();
 
         this.x = this.#spawnX;
         this.y = this.#spawnY;
@@ -177,29 +189,12 @@ export class Player extends GameObject {
                 ? this.#acceleration
                 : this.#airAcceleration;
 
-        // 좌우 가속
-        if (this.#keys.left) {
-
-            this.vx -=
-                acceleration *
-                deltaTime;
-        }
-
-        if (this.#keys.right) {
-
-            this.vx +=
-                acceleration *
-                deltaTime;
-        }
-
-        // 최대 수평 속도 제한
-        this.vx = Math.max(
-            -this.#maxSpeed,
-            Math.min(
-                this.#maxSpeed,
-                this.vx
-            )
-        );
+        const frame = bodyGravityFrame(this);
+        const input = Number(this.#keys.right) - Number(this.#keys.left);
+        const tangent = this.vx * frame.rx + this.vy * frame.ry;
+        const next = Math.max(-this.#maxSpeed, Math.min(this.#maxSpeed, tangent + input * acceleration * deltaTime));
+        this.vx += frame.rx * (next - tangent);
+        this.vy += frame.ry * (next - tangent);
 
         super.update(deltaTime);
     }
@@ -212,8 +207,9 @@ export class Player extends GameObject {
          * 현재 이동 속도
          */
 
-        const horizontalSpeed =
-            Math.abs(this.vx);
+        const frame = bodyGravityFrame(this);
+        const tangent = this.vx * frame.rx + this.vy * frame.ry;
+        const horizontalSpeed = Math.abs(tangent);
 
         /*
          * 수평 속도가 빠를수록
@@ -235,7 +231,7 @@ export class Player extends GameObject {
          */
 
         const accelerationChange =
-            this.vx - this.#lastVx;
+            tangent - this.#lastVx;
 
         const targetSquash =
             Math.min(
@@ -259,7 +255,7 @@ export class Player extends GameObject {
                 this.#squash
             ) * 0.12;
 
-        this.#lastVx = this.vx;
+        this.#lastVx = tangent;
 
         /*
          * 이동 방향
@@ -336,6 +332,7 @@ export class Player extends GameObject {
          * 젤리 형태로 스케일
          */
 
+        ctx.rotate(-frame.angle);
         ctx.scale(
             finalScaleX,
             finalScaleY

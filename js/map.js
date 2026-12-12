@@ -2837,6 +2837,12 @@ export class MapParser {
                         break;
 
 
+                    case "B":
+                        tile.type = "laserBox";
+                        break;
+                    case "J":
+                        tile.type = "diamagneticBox";
+                        break;
                     case "K":
                         tile.type = "diamagnetic";
                         break;

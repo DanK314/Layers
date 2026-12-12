@@ -10,7 +10,7 @@ export function validateDraft(data) {
     for (const [rows, allowed] of [[color, MAP_COLOR_CODES], [object, MAP_OBJECT_CODES]]) {
         if (!Array.isArray(rows) || rows.length !== height || rows.some(row => !Array.isArray(row) || row.length !== width || row.some(cell => typeof cell !== 'string' || cell.length !== 1 || !allowed.includes(cell)))) throw new Error('Invalid draft cells');
     }
-    const direction = directionLayer(data.direction, width, height);
+    const direction = directionLayer(data.direction, width, height, object);
     return { width, height, color, object, ...(direction ? { direction } : {}) };
 }
 

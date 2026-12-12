@@ -1,3 +1,5 @@
+import { gravityFrame, bodyGravityFrame, collisionGravityDirection, toGravityRect, fromGravityRect } from './gravity.js';
+
 // Only the outside boundary of adjoining solids is collidable. Build this once
 // per static world/layer so tile seams cannot become floors, walls or ceilings.
 export function createCollisionWorld(boxes) {
@@ -38,6 +40,8 @@ export class BoxCollider {
 
         this.vx = 0;
         this.vy = 0;
+        this.gravityDirection = 4;
+        this.gravityAngle = 0;
         this.previousX = x;
         this.previousY = y;
 
@@ -46,6 +50,19 @@ export class BoxCollider {
             friction: true,
             collides: true
         };
+    }
+
+    setGravityDirection(direction) {
+        if (![0, 2, 4, 6].includes(direction)) throw new Error('Gravity must use a cardinal direction.');
+        if (this.gravityDirection === direction) return false;
+        this.gravityDirection = direction;
+        // Change only the force/view direction; retain world-space momentum.
+        this.gravityAngle = gravityFrame(direction).angle;
+        return true;
+    }
+
+    resetGravity() {
+        this.gravityDirection = 4; this.gravityAngle = 0;
     }
 
     isCollidingWith(other) {
@@ -63,6 +80,15 @@ export class BoxCollider {
 
     resolveCollisions(others) {
         if (!this.setting.collides) return [];
+        const collisionDirection = collisionGravityDirection(this);
+        if (collisionDirection !== 4) {
+            const local = new BoxCollider(0, 0, this.w, this.h);
+            Object.assign(local, toGravityRect(this, collisionDirection), { gravityDirection: 4, gravityAngle: 0 });
+            const contacts = local.resolveCollisions(others.map(other => toGravityRect(other, collisionDirection)));
+            const world = fromGravityRect(local, collisionDirection);
+            this.x = world.x; this.y = world.y; this.vx = world.vx; this.vy = world.vy;
+            return contacts;
+        }
         if (others.length && !others[0].faces) others = createCollisionWorld(others);
         const epsilon = 1e-8;
         let x = this.previousX, y = this.previousY;
@@ -161,16 +187,19 @@ export class BoxCollider {
         if (this.setting.gravity) {
             const gravity = 2400;
 
-            this.vy += gravity * deltaTime;
+            const frame = bodyGravityFrame(this);
+            this.vx += frame.gx * gravity * deltaTime;
+            this.vy += frame.gy * gravity * deltaTime;
         }
 
         if (this.setting.friction) {
             const friction = 12;
 
-            this.vx *= Math.max(
-                0,
-                1 - friction * deltaTime
-            );
+            const frame = bodyGravityFrame(this);
+            const tangent = this.vx * frame.rx + this.vy * frame.ry;
+            const drag = tangent * (1 - Math.max(0, 1 - friction * deltaTime));
+            this.vx -= frame.rx * drag;
+            this.vy -= frame.ry * drag;
         }
 
         this.x += this.vx * deltaTime;

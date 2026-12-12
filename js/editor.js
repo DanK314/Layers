@@ -1,5 +1,5 @@
 import { magnetPowered } from './magnet.js';
-import { createObjectPalette } from "./editor-object-palette.js?v=20261208-zero-g";
+import { createObjectPalette } from "./editor-object-palette.js?v=20261212-gravity-spider";
 import { drawEditorMapCell, EDITOR_COLORS as COLORS } from './editor-map-renderer.js';
 import { copyRegion, cutRegion, pasteRegion, clipboardShortcut } from "./editor-clipboard.js";
 import { fillRectangle, rectangleBounds } from "./editor-rectangle.js";
@@ -192,7 +192,7 @@ let selectedAirflowDirection = "0";
 let selectedLaserDirection = 'c';
 let selectedPulseDirection = '2';
 let selectedNotDirection = '2';
-const selectedDeviceDirections = { V: '2', A: '2', Q: '2', D: '2', S: '2', X: '2', H: '2' };
+const selectedDeviceDirections = { V: '2', A: '2', Q: '2', D: '2', S: '2', X: '2', H: '2', U: '2', G: '4' };
 let selectedMirrorDirection = 'k';
 let laserPreviewLayer = 'R';
 const getLaserPreview = createLaserPreview();
@@ -408,6 +408,9 @@ const OBJECTS = {
     "T": { name: "LIGHT BLOCK" },
     "I": { name: "IRON BOX" },
     "Z": { name: "ZERO-G BOX" },
+    "U": { name: "MIRROR BOX" },
+    "J": { name: "DIAMAGNETIC BOX" },
+    "B": { name: "LASER BOX" },
     "K": { name: "DIAMAGNETIC" },
 
     "^": {
@@ -711,7 +714,7 @@ function selectObject(object) {
     if (object === "airflow") object = selectedAirflowDirection;
     if (object === 'laser') object = selectedLaserDirection;
     if (object === 'mirror') object = selectedMirrorDirection;
-    const optical = opticalTile(object, object === 'P' ? selectedPulseDirection : object === 'N' ? selectedNotDirection : ['V', 'A', 'Q', 'D', 'S', 'X', 'H'].includes(object) ? selectedDeviceDirections[object] : undefined);
+    const optical = opticalTile(object, object === 'P' ? selectedPulseDirection : object === 'N' ? selectedNotDirection : ['V', 'A', 'Q', 'D', 'S', 'X', 'H', 'U', 'G'].includes(object) ? selectedDeviceDirections[object] : undefined);
     if (!OBJECTS[object] && !airflowDirection(object) && !optical) {
         return;
     }
@@ -720,11 +723,19 @@ function selectObject(object) {
     if (optical?.type === 'laser') selectedLaserDirection = object;
     if (optical?.type === 'mirror') selectedMirrorDirection = object;
     opticalPicker.hidden = !optical;
-    laserDirections.hidden = optical?.type === 'mirror' || !optical;
-    mirrorAngles.hidden = optical?.type !== 'mirror';
-    opticalTitle.textContent = optical?.type === 'magnet' ? 'MAGNET DIRECTION · ONE LINE · UNLIMITED' : optical?.type === 'mirror' ? 'MIRROR ANGLE' : optical?.type === 'prism' ? 'PRISM INPUT → SIDE OUTPUTS' : optical?.type === 'pulse' ? 'PULSE DIRECTION' : optical?.type === 'not' ? 'NOT OUTPUT · INPUT OPPOSITE' : optical?.type === 'delay' ? 'DELAY 0.1s · INPUT OPPOSITE' : optical?.type === 'lever' ? 'LEVER OUTPUT' : ['and', 'or', 'xor'].includes(optical?.type) ? 'OUTPUT · INPUTS ON BOTH SIDES' : 'LASER DIRECTION';
+    laserDirections.hidden = ['mirror', 'mirrorBox'].includes(optical?.type) || !optical;
+    mirrorAngles.hidden = !['mirror', 'mirrorBox'].includes(optical?.type);
+    laserDirections.classList?.toggle('gravity-directions', object === 'G');
+    laserDirections.setAttribute?.('aria-label', object === 'G' ? 'Gravity direction' : 'Laser direction');
+    const opticalHint = opticalPicker.querySelector?.('.airflow-hint');
+    if (opticalHint) opticalHint.textContent = object === 'G' ? 'PASS THROUGH · TELEPORT TO SURFACE' : 'ACTIVE COLOR · REFLECT / PASS';
+
+    opticalTitle.textContent = optical?.type === 'gravityController' ? 'GRAVITY · TELEPORT · 4 DIRECTIONS' : optical?.type === 'magnet' ? 'MAGNET DIRECTION · ONE LINE · UNLIMITED' : ['mirror', 'mirrorBox'].includes(optical?.type) ? 'MIRROR ANGLE' : optical?.type === 'prism' ? 'PRISM INPUT → SIDE OUTPUTS' : optical?.type === 'pulse' ? 'PULSE DIRECTION' : optical?.type === 'not' ? 'NOT OUTPUT · INPUT OPPOSITE' : optical?.type === 'delay' ? 'DELAY 0.1s · INPUT OPPOSITE' : optical?.type === 'lever' ? 'LEVER OUTPUT' : ['and', 'or', 'xor'].includes(optical?.type) ? 'OUTPUT · INPUTS ON BOTH SIDES' : 'LASER DIRECTION';
     for (const button of [...laserDirectionButtons, ...mirrorAngleButtons]) {
-        button.setAttribute('aria-pressed', String(['P', 'N', 'V', 'A', 'Q', 'D', 'S', 'X', 'H'].includes(object) ? button.dataset.laserDirection === 'abcdefgh'[optical.direction] : (button.dataset.laserDirection || button.dataset.mirrorAngle) === object));
+        button.hidden = object === 'G' && Boolean('abcdefgh'.indexOf(button.dataset.laserDirection) % 2);
+        if (button.dataset.laserDirection) button.setAttribute('aria-label',
+            `${object === 'G' ? 'Gravity' : 'Laser'} ${['Up', 'Up right', 'Right', 'Down right', 'Down', 'Down left', 'Left', 'Up left']['abcdefgh'.indexOf(button.dataset.laserDirection)]}`);
+        button.setAttribute('aria-pressed', String(object === 'U' ? button.dataset.mirrorAngle === 'ijklmnop'[optical.direction] : ['P', 'N', 'V', 'A', 'Q', 'D', 'S', 'X', 'H', 'U', 'G'].includes(object) ? button.dataset.laserDirection === 'abcdefgh'[optical.direction] : (button.dataset.laserDirection || button.dataset.mirrorAngle) === object));
     }
     const isAirflow = Boolean(airflowDirection(object));
     if (isAirflow) selectedAirflowDirection = object;
@@ -740,7 +751,7 @@ function selectObject(object) {
         button => {
             button.classList.toggle(
                 "selected",
-                button.dataset.object === (isAirflow ? "airflow" : (({ pulse: 'P', not: 'N', lever: 'V', and: 'A', or: 'Q', xor: 'X', delay: 'D', prism: 'S', magnet: 'H' }[optical?.type] || optical?.type)) || object)
+                button.dataset.object === (isAirflow ? "airflow" : (({ pulse: 'P', not: 'N', lever: 'V', and: 'A', or: 'Q', xor: 'X', delay: 'D', prism: 'S', magnet: 'H', mirrorBox: 'U', gravityController: 'G' }[optical?.type] || optical?.type)) || object)
             );
         }
     );
@@ -756,12 +767,20 @@ laserDirectionButtons.forEach(button => button.addEventListener('click', () => {
     } else if (selectedObject === 'N') {
         selectedNotDirection = String('abcdefgh'.indexOf(button.dataset.laserDirection));
         selectObject('N');
-    } else if (['V', 'A', 'Q', 'D', 'S', 'X', 'H'].includes(selectedObject)) {
+    } else if (selectedObject === 'G') {
+        selectedDeviceDirections.G = String('abcdefgh'.indexOf(button.dataset.laserDirection));
+        selectObject('G');
+    } else if (['V', 'A', 'Q', 'D', 'S', 'X', 'H', 'U'].includes(selectedObject)) {
         selectedDeviceDirections[selectedObject] = String('abcdefgh'.indexOf(button.dataset.laserDirection));
         selectObject(selectedObject);
     } else selectObject(button.dataset.laserDirection);
 }));
-mirrorAngleButtons.forEach(button => button.addEventListener('click', () => selectObject(button.dataset.mirrorAngle)));
+mirrorAngleButtons.forEach(button => button.addEventListener('click', () => {
+    if (selectedObject === 'U') {
+        selectedDeviceDirections.U = String('ijklmnop'.indexOf(button.dataset.mirrorAngle));
+        selectObject('U');
+    } else selectObject(button.dataset.mirrorAngle);
+}));
 laserLayerButtons.forEach(button => button.addEventListener('click', () => {
     laserPreviewLayer = button.dataset.laserLayer;
     laserLayerButtons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
@@ -837,7 +856,7 @@ window.addEventListener('keydown', event => {
 
 function paintCell(x, y) {
 
-    const cell = directionalCell(selectedObject, selectedObject === 'P' ? selectedPulseDirection : selectedObject === 'N' ? selectedNotDirection : ['V', 'A', 'Q', 'D', 'S', 'X', 'H'].includes(selectedObject) ? selectedDeviceDirections[selectedObject] : undefined);
+    const cell = directionalCell(selectedObject, selectedObject === 'P' ? selectedPulseDirection : selectedObject === 'N' ? selectedNotDirection : ['V', 'A', 'Q', 'D', 'S', 'X', 'H', 'U', 'G'].includes(selectedObject) ? selectedDeviceDirections[selectedObject] : undefined);
     objectMap[y][x] = cell.object;
     directionMap[y][x] = cell.direction;
 
@@ -1059,7 +1078,7 @@ function finishPointerInteraction(event) {
             selection = { start: rectangleStart, end: rectangleEnd };
             copySelectionButton.disabled = false;
             clipboardStatus.textContent = 'Area selected. Ctrl+C to copy, Ctrl+X to cut (Cmd on Mac).';
-        } else if (editorTool === 'rectangle' && fillRectangle(currentMap(), rectangleStart, rectangleEnd, selectedObject, selectedColor, selectedObject === 'P' ? selectedPulseDirection : selectedObject === 'N' ? selectedNotDirection : ['V', 'A', 'Q', 'D', 'S', 'X', 'H'].includes(selectedObject) ? selectedDeviceDirections[selectedObject] : undefined)) mapChanged();
+        } else if (editorTool === 'rectangle' && fillRectangle(currentMap(), rectangleStart, rectangleEnd, selectedObject, selectedColor, selectedObject === 'P' ? selectedPulseDirection : selectedObject === 'N' ? selectedNotDirection : ['V', 'A', 'Q', 'D', 'S', 'X', 'H', 'U', 'G'].includes(selectedObject) ? selectedDeviceDirections[selectedObject] : undefined)) mapChanged();
     }
     rectangleStart = rectangleEnd = null;
     draw();

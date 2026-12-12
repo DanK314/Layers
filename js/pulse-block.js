@@ -1,3 +1,4 @@
+import { toGravityRect, collisionGravityDirection } from './gravity.js';
 import { traceLasers, laserHitsPlayer } from './laser.js';
 
 export const PULSE_DURATION = 0.1; // Full beam flash, in seconds.
@@ -54,15 +55,19 @@ export class PulseBlocks {
         }
         for (const block of this.blocks) {
             const x = block.x * this.tileSize, y = block.y * this.tileSize;
+            const direction = collisionGravityDirection(player);
+            const p = toGravityRect(player, direction);
+            const tile = toGravityRect({ x, y, w: this.tileSize, h: this.tileSize }, direction);
+            const before = toGravityRect({ ...previous, w: player.w, h: player.h }, direction);
             const onTop = player.isGrounded && block.tile[layer] &&
-                Math.abs(player.y + player.h - y) < 1e-7 &&
-                Math.min(player.x + player.w, x + this.tileSize) - Math.max(player.x, x) > 1e-7;
+                Math.abs(p.y + p.h - tile.y) < 1e-7 &&
+                Math.min(p.x + p.w, tile.x + tile.w) - Math.max(p.x, tile.x) > 1e-7;
             if (!onTop) continue;
             contacts.add(block);
             if (!this.contacts.has(block)) {
                 if (block.tile.type === 'lever') {
                     // Walking onto a neighboring tile is not a landing.
-                    if (previous.y + player.h >= y - 1e-7) continue;
+                    if (before.y + before.h >= tile.y - 1e-7) continue;
                     if (this.latched.has(block.id)) this.latched.delete(block.id);
                     else this.latched.add(block.id);
                 } else this.enabled.set(block.id, PULSE_DURATION);

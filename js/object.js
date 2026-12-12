@@ -16,9 +16,14 @@ export class GameObject {
         );
     }
 
-    update() {
-        this.#collider.update();
+    update(deltaTime) {
+        this.#collider.update(deltaTime);
     }
+
+    get gravityAngle() { return this.#collider.gravityAngle; }
+    resetGravity() { this.#collider.resetGravity(); }
+    get gravityDirection() { return this.#collider.gravityDirection; }
+    setGravityDirection(direction) { return this.#collider.setGravityDirection(direction); }
 
     get x() {
         return this.#collider.x;

@@ -1,10 +1,11 @@
 import { drawNeonBlock, drawLightBlock } from './neon.js';
-import { drawIronBox, drawZeroGravityBox } from './iron-box.js';
+import { drawIronBox, drawZeroGravityBox, drawMirrorBox, drawDiamagneticBox, drawLaserBox } from './iron-box.js';
 import { drawColorTexture } from './texture.js';
 import { opticalTile, drawOpticalTile } from './laser.js';
 import { directionalTile } from './map-direction.js';
 import { drawAirflow } from './airflow.js';
 import { drawMagnet } from './magnet.js';
+import { drawGravityController } from './gravity.js';
 import { drawDiamagnetic } from './diamagnetic.js';
 
 export const EDITOR_COLORS = {
@@ -82,11 +83,19 @@ export function drawEditorMapCell(ctx, { x: px, y: py, size: cellSize, color, ob
          * SPIKE
          */
 
+        else if (object === 'G') {
+            const tile = directionalTile(object, direction);
+            drawGravityController(ctx, px, py, cellSize, EDITOR_COLORS[color], tile.direction);
+        }
         else if (object === 'K') {
             drawDiamagnetic(ctx, px, py, cellSize, EDITOR_COLORS[color]);
         }
         else if (object === 'H') {
             drawMagnet(ctx, px, py, cellSize, EDITOR_COLORS[color], directionalTile(object, direction).direction, lit);
+        }
+        else if (object === 'U' || object === 'J' || object === 'B') {
+            const draw = object === 'U' ? drawMirrorBox : object === 'J' ? drawDiamagneticBox : drawLaserBox;
+            draw(ctx, px, py, cellSize, EDITOR_COLORS[color], directionalTile(object, direction)?.direction);
         }
         else if (object === 'Z') {
             drawZeroGravityBox(ctx, px, py, cellSize, EDITOR_COLORS[color]);

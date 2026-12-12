@@ -413,3 +413,10 @@ html[data-color-textures="off"] .color-swatch {
     .object-tool-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     #object-palette .object-tool-strip .object-button { min-height: 54px; }
 }
+
+#laser-directions.gravity-directions [data-laser-direction="a"] { grid-area: 1 / 2; }
+#laser-directions.gravity-directions [data-laser-direction="g"] { grid-area: 2 / 1; }
+#laser-directions.gravity-directions .airflow-compass-core { grid-area: 2 / 2; }
+#laser-directions.gravity-directions [data-laser-direction="c"] { grid-area: 2 / 3; }
+#laser-directions.gravity-directions [data-laser-direction="e"] { grid-area: 3 / 2; }
+

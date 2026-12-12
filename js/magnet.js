@@ -43,7 +43,7 @@ export function magnetReach(magnet, layer, shields, tileSize = 64) {
 }
 
 export function applyMagnetForce(magnet, box, layer, dt, powered, tileSize = 64, shields = []) {
-    if (!(box instanceof IronBox) || !box.isSolid(layer) || !magnet[layer]) return;
+    if (!(box instanceof IronBox) || box.magneticShield || !box.isSolid(layer) || !magnet[layer]) return;
     const dx = box.x + box.w / 2 - magnet.x - tileSize / 2;
     const dy = box.y + box.h / 2 - magnet.y - tileSize / 2;
     const angle = magnet.direction * Math.PI / 4 - Math.PI / 2;
@@ -57,7 +57,9 @@ export function applyMagnetForce(magnet, box, layer, dt, powered, tileSize = 64,
     const polarity = powered ? -1 : 1;
     const nx = forwardX * polarity, ny = forwardY * polarity;
     const speed = box.vx * nx + box.vy * ny;
-    const impulse = Math.max(0, Math.min((box.zeroGravity ? 3000 : MAGNET_STRENGTH) * dt, (box.zeroGravity ? 240 : 900) - speed));
+    const mass = box.mass ?? 1;
+    const impulse = Math.max(0, Math.min((box.zeroGravity ? 3000 : MAGNET_STRENGTH / mass) * dt,
+        (box.zeroGravity ? 240 : 900 / mass) - speed));
     box.vx += nx * impulse;
     box.vy += ny * impulse;
 }

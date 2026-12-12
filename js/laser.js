@@ -8,7 +8,7 @@ const RGB = { '.': '', R: 'R', G: 'G', B: 'B', Y: 'RG', M: 'RB', C: 'GB', W: 'RG
 
 export function opticalTile(code, direction) {
     const tile = directionalTile(code, direction);
-    return tile?.type === 'laser' || tile?.type === 'mirror' || tile?.type === 'pulse' || ['not', 'and', 'or', 'xor', 'lever', 'delay', 'prism', 'magnet'].includes(tile?.type) ? tile : null;
+    return tile?.type === 'laser' || tile?.type === 'mirror' || tile?.type === 'pulse' || ['not', 'and', 'or', 'xor', 'lever', 'delay', 'prism', 'magnet', 'mirrorBox', 'gravityController'].includes(tile?.type) ? tile : null;
 }
 
 export function tileColor(tile) {
@@ -19,7 +19,7 @@ export function opticsMap(map) {
     return map.object.map((row, y) => row.map((code, x) => {
         const channels = RGB[map.color[y][x]] || '';
         return { R: channels.includes('R'), G: channels.includes('G'), B: channels.includes('B'),
-            ...(opticalTile(code, map.direction?.[y][x]) || { type: code === 'K' ? 'diamagnetic' : code === '#' ? 'block' : code === 'Z' ? 'zeroGravityBox' : code === 'I' ? 'ironBox' : code === 'E' ? 'neon' : code === 'T' ? 'lightBlock' : undefined }) };
+            ...(opticalTile(code, map.direction?.[y][x]) || { type: code === 'B' ? 'laserBox' : code === 'J' ? 'diamagneticBox' : code === 'K' ? 'diamagnetic' : code === '#' ? 'block' : code === 'Z' ? 'zeroGravityBox' : code === 'I' ? 'ironBox' : code === 'E' ? 'neon' : code === 'T' ? 'lightBlock' : undefined }) };
     }));
 }
 
@@ -68,7 +68,7 @@ export function reflectedDirection(direction, mirror) {
 export function traceLasers(map, layer, emitter = null, blockers = null) {
     const height = map.length, width = map[0]?.length || 0;
     const boxes = (blockers ?? map.flatMap((row, y) => row.flatMap((tile, x) =>
-        tile.type === 'zeroGravityBox' ? [{ ...tile, x, y, w: 1, h: 1 }] :
+        ['zeroGravityBox', 'diamagneticBox', 'mirrorBox', 'laserBox'].includes(tile.type) ? [{ ...tile, mirror: tile.type === 'mirrorBox', x, y, w: 1, h: 1 }] :
         tile.type === 'ironBox' ? [{ ...tile, x: x + .05, y: y + .05, w: .9, h: .9 }] : [])))
         .filter(box => box[layer]);
     const byCell = new Map();
@@ -84,6 +84,7 @@ export function traceLasers(map, layer, emitter = null, blockers = null) {
     const boxHit = (origin, ray, exit, x, y) => {
         let nearest = Infinity;
         for (const box of byCell.get(`${x},${y}`) || []) {
+            if (box.mirror) continue;
             let enter = 0, leave = exit;
             for (const [axis, size] of [['x', 'w'], ['y', 'h']]) {
                 if (Math.abs(ray[axis]) < EPS) {
@@ -98,6 +99,25 @@ export function traceLasers(map, layer, emitter = null, blockers = null) {
             if (enter <= leave + EPS && leave >= -EPS) nearest = Math.min(nearest, Math.max(0, enter));
         }
         return nearest;
+    };
+    const movingMirrorHit = (origin, ray, exit, x, y) => {
+        let hit = null;
+        for (const box of byCell.get(`${x},${y}`) || []) {
+            if (!box.mirror) continue;
+            const angle = box.direction * Math.PI / 8;
+            const mx = Math.cos(angle), my = Math.sin(angle);
+            const denominator = ray.x * my - ray.y * mx;
+            if (Math.abs(denominator) <= EPS) continue;
+            const cx = box.x + box.w / 2 - origin.x, cy = box.y + box.h / 2 - origin.y;
+            const distance = (cx * my - cy * mx) / denominator;
+            if (distance <= EPS || distance > exit + EPS || hit && distance >= hit.distance) continue;
+            const along = (origin.x + ray.x * distance - box.x - box.w / 2) * mx +
+                (origin.y + ray.y * distance - box.y - box.h / 2) * my;
+            const reach = .46 * Math.min(Math.abs(mx) < EPS ? Infinity : box.w / Math.abs(mx),
+                Math.abs(my) < EPS ? Infinity : box.h / Math.abs(my));
+            if (Math.abs(along) <= reach + EPS) hit = { distance, direction: box.direction };
+        }
+        return hit;
     };
     const paths = [];
     const tileAt = (x, y) => map[y]?.[x];
@@ -171,13 +191,15 @@ export function traceLasers(map, layer, emitter = null, blockers = null) {
                     add({ x: origin.x + ray.x * obstacleDistance, y: origin.y + ray.y * obstacleDistance });
                     break;
                 }
+                const movingMirror = movingMirrorHit(origin, ray, exit, x, y);
+                const opticalDistance = Math.min(obstacleDistance, movingMirror?.distance ?? Infinity);
                 const tile = tileAt(x, y);
                 if (tile?.type === 'prism' && tile[layer] && ignorePrism !== `${x},${y}`) {
                     const outputs = prismOutputs(tile, x, y, origin, ray, direction);
                     // The fourth, closed face absorbs light at the tile boundary.
                     if (!outputs.length) { add(origin); break; }
                     const distance = (x + 0.5 - origin.x) * ray.x + (y + 0.5 - origin.y) * ray.y;
-                    if (distance > EPS && distance <= exit + EPS && distance < obstacleDistance - EPS) {
+                    if (distance > EPS && distance <= exit + EPS && distance < opticalDistance - EPS) {
                         const hit = { x: origin.x + ray.x * distance, y: origin.y + ray.y * distance };
                         add(hit);
                         if (Math.abs(distance - tx) < EPS && Math.abs(distance - ty) < EPS &&
@@ -198,7 +220,7 @@ export function traceLasers(map, layer, emitter = null, blockers = null) {
                     if (Math.abs(denominator) > EPS) {
                         const cx = x + 0.5 - origin.x, cy = y + 0.5 - origin.y;
                         const distance = (cx * my - cy * mx) / denominator;
-                        if (distance > EPS && distance <= exit + EPS && distance < obstacleDistance - EPS) {
+                        if (distance > EPS && distance <= exit + EPS && distance < opticalDistance - EPS) {
                             const hit = { x: origin.x + ray.x * distance, y: origin.y + ray.y * distance };
                             add(hit);
                             if (Math.abs(distance - tx) < EPS && Math.abs(distance - ty) < EPS &&
@@ -212,6 +234,19 @@ export function traceLasers(map, layer, emitter = null, blockers = null) {
                             continue;
                         }
                     }
+                }
+                if (movingMirror && movingMirror.distance < obstacleDistance - EPS) {
+                    const distance = movingMirror.distance;
+                    const hit = { x: origin.x + ray.x * distance, y: origin.y + ray.y * distance };
+                    add(hit);
+                    if (Math.abs(distance - tx) < EPS && Math.abs(distance - ty) < EPS &&
+                        cornerBlocked(x, y, ray)) break;
+                    origin = hit;
+                    direction = reflectedDirection(direction, movingMirror.direction);
+                    ray = vector(direction);
+                    x = Math.floor(origin.x + ray.x * EPS);
+                    y = Math.floor(origin.y + ray.y * EPS);
+                    continue;
                 }
                 if (obstacleDistance <= exit + EPS) {
                     add({ x: origin.x + ray.x * obstacleDistance, y: origin.y + ray.y * obstacleDistance });

@@ -9,7 +9,7 @@
 
     <title>L A Y E R : S — Map Editor</title>
 
-    <link rel="stylesheet" href="./editor.css?v=20261208-zero-g">
+    <link rel="stylesheet" href="./editor.css?v=20261212-gravity-spider">
     <link rel="stylesheet" href="./transitions.css">
     <script src="./js/page-transitions.js"></script>
 
@@ -55,7 +55,7 @@
                     <div class="object-tabs" role="tablist" aria-label="Object categories">
                         <button id="object-tab-terrain" type="button" role="tab" data-object-tab="terrain" aria-controls="object-panel-terrain" aria-selected="true" tabindex="0" title="Block, neon, light block and spike"><span>1</span> TERRAIN</button>
                         <button id="object-tab-route" type="button" role="tab" data-object-tab="route" aria-controls="object-panel-route" aria-selected="false" tabindex="-1" title="Start and goal"><span>2</span> START / GOAL</button>
-                        <button id="object-tab-forces" type="button" role="tab" data-object-tab="forces" aria-controls="object-panel-forces" aria-selected="false" tabindex="-1" title="Black hole and airflow"><span>3</span> FORCES</button>
+                        <button id="object-tab-forces" type="button" role="tab" data-object-tab="forces" aria-controls="object-panel-forces" aria-selected="false" tabindex="-1" title="Gravity control, black hole and airflow"><span>3</span> FORCES</button>
                         <button id="object-tab-optics" type="button" role="tab" data-object-tab="optics" aria-controls="object-panel-optics" aria-selected="false" tabindex="-1" title="Lasers, mirrors, levers, delays and prisms"><span>4</span> OPTICS</button>
                         <button id="object-tab-logic" type="button" role="tab" data-object-tab="logic" aria-controls="object-panel-logic" aria-selected="false" tabindex="-1" title="NOT, OR, AND and XOR gates"><span>5</span> LOGIC</button>
                         <button id="object-tab-object" type="button" role="tab" data-object-tab="object" aria-controls="object-panel-object" aria-selected="false" tabindex="-1" title="Physical objects"><span>6</span> OBJECT</button>
@@ -72,6 +72,7 @@
                         <button class="object-button" data-object="$" type="button"><span class="object-symbol">$</span><span class="object-name">GOAL</span></button>
                     </div>
                     <div id="object-panel-forces" class="object-tool-strip" role="tabpanel" aria-labelledby="object-tab-forces" data-object-panel="forces" hidden>
+                        <button class="object-button" data-object="G" type="button" title="Pass-through gravity controller: teleport to the nearest surface in the chosen gravity direction. No surface means death. Momentum is preserved."><span class="object-symbol">⇓</span><span class="object-name">GRAVITY CONTROL</span></button>
                         <button class="object-button" data-object="O" type="button"><span class="object-symbol">O</span><span class="object-name">BLACKHOLE</span></button>
                         <button class="object-button" data-object="airflow" type="button"><span class="object-symbol">↑</span><span class="object-name">AIRFLOW</span></button>
                     </div>
@@ -90,6 +91,9 @@
                         <button class="object-button" data-object="X" type="button" title="XOR gate: exactly one side input enables the output"><span class="object-symbol">⊕</span><span class="object-name">XOR GATE</span></button>
                     </div>
                     <div id="object-panel-object" class="object-tool-strip" role="tabpanel" aria-labelledby="object-tab-object" data-object-panel="object" hidden>
+                        <button class="object-button" data-object="U" type="button" title="Mirror box: heavy 1 × 1 tile, pushable and magnetic. Reflects lasers from its moving mirror surface; choose its angle below."><span class="object-symbol">▧</span><span class="object-name">MIRROR BOX</span></button>
+                        <button class="object-button" data-object="J" type="button" title="Diamagnetic box: heavy 1 × 1 tile, pushable, falls and stacks. Ignores magnets and blocks the magnetic strip behind it in active layers."><span class="object-symbol">⊞</span><span class="object-name">DIAMAGNETIC BOX</span></button>
+                        <button class="object-button" data-object="B" type="button" title="Laser box: 1 × 1 tile, magnetic and heavy. Its laser-covered surface kills on contact in active layers."><span class="object-symbol">ϟ</span><span class="object-name">LASER BOX</span></button>
                         <button class="object-button" data-object="Z" type="button" title="Zero-gravity box: 1 × 1 tile. Only magnets move it, slower than iron boxes. Cannot be pushed or lifted."><span class="object-symbol">▣</span><span class="object-name">ZERO-G BOX</span></button>
                         <button class="object-button" data-object="I" type="button" title="Iron box: physics pause in inactive layers. Overlapping active boxes break by color count; ties break both."><span class="object-symbol">⊠</span><span class="object-name">IRON BOX</span></button>
                     </div>
@@ -325,7 +329,7 @@
     </section>
 
 
-    <script type="module" src="./js/editor.js?v=20261208-zero-g"></script>
+    <script type="module" src="./js/editor.js?v=20261212-gravity-spider"></script>
 
 </body>
 
